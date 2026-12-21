@@ -98,7 +98,7 @@ main{max-width:1200px;width:100%;margin:0 auto;padding:24px 28px 60px;display:fl
 // =====================================================================
 // CONFIGURAÇÃO
 // =====================================================================
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 const SUPABASE_URL = 'https://tvwyjayicivgtnopfbhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_HoxJqv1SAkCSY90md5um4Q_o6CE28Bt'; // chave pública (pode ficar no código)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -538,14 +538,45 @@ function atualizarForm() {
   clearTimeout(_confT); const seq = ++_confSeq; const cf = $('#fConf');
   if (!r.fim) { cf.innerHTML = ''; return; }
   _confT = setTimeout(async () => {
-    const { data, error } = await sb.rpc('ferias_conflitos', { p_inicio: f.ini, p_fim: r.fim });
+    // busca de uma vez as férias de outras pessoas no mês escolhido e no seguinte (para as sugestões)
+    const m0 = f.ini.slice(0, 7) + '-01', ate = addD(m0, 62 + r.n);
+    const { data, error } = await sb.rpc('ferias_conflitos', { p_inicio: m0, p_fim: ate });
     if (seq !== _confSeq || !document.body.contains(cf)) return;
     if (error) { cf.innerHTML = '<div class="msg erro">' + esc(errMsg(error)) + '</div>'; return; }
-    cf.innerHTML = data && data.length ? `<div class="alerta col" style="gap:8px"><b>Outra pessoa também pediu férias nesse período</b>
-      ${data.map(x => `<div class="row" style="gap:10px"><b>${esc(x.colega)}</b><span>${fmt(x.inicio)} a ${fmt(x.fim)}</span>${tagSt(x.situacao)}</div>`).join('')}
-      <span class="small muted">Se quiser, converse diretamente com ${data.length > 1 ? 'essas pessoas' : 'ela'} para tentar alinhar as datas. O conflito não impede o envio.</span></div>`
-      : '<div class="msg ok">✓ Nenhum colega com férias nesse período.</div>';
+    const outros = data || [];
+    const conf = outros.filter(x => x.inicio <= r.fim && x.fim >= f.ini);
+    if (!conf.length) { cf.innerHTML = '<div class="msg ok">✓ Nenhum colega com férias nesse período.</div>'; return; }
+    let nconf = 0; for (let i = 0; i < r.n; i++) { const d = addD(f.ini, i); if (conf.some(x => d >= x.inicio && d <= x.fim)) nconf++; }
+    const sg = sugestoesLivres(f.ini, r.n, outros.map(x => ({ ini: x.inicio, fim: x.fim })), per, f.alvo);
+    cf.innerHTML = `<div class="alerta col" style="gap:10px"><b>⚠ Essa data já foi solicitada</b>
+      ${conf.map(x => `<div class="row" style="gap:10px"><span><b>${esc(x.colega)}</b> já pediu férias de ${fmt(x.inicio)} a ${fmt(x.fim)}</span>${tagSt(x.situacao)}</div>`).join('')}
+      <span class="small">${nconf} ${nconf > 1 ? 'dias' : 'dia'} do seu período ${nconf > 1 ? 'coincidem' : 'coincide'}.</span>
+      <div class="col" style="gap:8px"><b class="small">${esc(sg.titulo)}</b>
+        ${sg.r.length ? `<div class="row" style="gap:8px">${sg.r.map(x => `<button class="chip" style="border-color:#2E8B57;color:#17673A" data-act="usarSug" data-v="${x.a}">${SEMC[pd(x.a).getDay()]}, ${fmtC(x.a)} → ${fmtC(x.b)}</button>`).join('')}</div><span class="small muted">Clique em uma sugestão para usar a data.</span>` : ''}
+      </div></div>`;
   }, 350);
+}
+// Sugestões de início sem conflito, no mês escolhido (ou no seguinte), mais próximas da data pedida
+function sugestoesLivres(ini, n, ocupados, per, ignorar) {
+  const base = pd(ini), subst = substituidasPendentes(ignorar);
+  const meus = S.sols.filter(s => S.meuFunc && s.funcionario_id === S.meuFunc.id && ATIVOS.includes(s.status) && s.id !== ignorar && !subst.has(s.id));
+  const livre = (a, b) => !ocupados.some(o => o.ini <= b && o.fim >= a) && !meus.some(s => s.data_inicio <= b && s.data_fim >= a);
+  const tentaMes = (y, m) => {
+    const lst = [], nd = new Date(y, m + 1, 0).getDate();
+    for (let d = 1; d <= nd; d++) {
+      const a = y + '-' + p2(m + 1) + '-' + p2(d), b = addD(a, n - 1);
+      if (a < hoje() || b > per.data_limite) continue;
+      if ([0, 5, 6].includes(pd(a).getDay())) continue;
+      if ([0, 1, 2].some(k => feriadoEm(addD(a, k)))) continue;
+      if (!livre(a, b)) continue;
+      lst.push({ a, b, dist: Math.abs(diffD(ds(base), a)) });
+    }
+    return lst.sort((x, z) => x.dist - z.dist).slice(0, 3);
+  };
+  let y = base.getFullYear(), m = base.getMonth(), r = tentaMes(y, m), titulo = 'Melhores datas livres em ' + MES[m].toLowerCase() + ' para ' + n + ' dias:';
+  if (!r.length) { m++; if (m > 11) { m = 0; y++; } r = tentaMes(y, m); titulo = 'Não há datas livres no mês escolhido. Melhores datas em ' + MES[m].toLowerCase() + ' para ' + n + ' dias:'; }
+  if (!r.length) titulo = 'Não encontramos datas totalmente livres neste mês nem no seguinte. Você pode enviar assim mesmo: a aprovação decide.';
+  return { titulo, r };
 }
 function saldoCard(per, ignorar, abonoNovo) {
   const si = saldoInfo(per, ignorar, abonoNovo); const pct = Math.min(100, Math.round(si.usados / Math.max(1, si.dirEf) * 100));
@@ -1022,6 +1053,7 @@ const ACT = {
   fecharModal: () => fecharModal(),
   copiarSenha: () => { navigator.clipboard && navigator.clipboard.writeText($('#senhaTxt').textContent); toast('Copiado', 'Senha copiada.'); },
   // minhas férias
+  usarSug: el => { S.form.ini = el.dataset.v; $('#fIni').value = S.form.ini; atualizarForm(); },
   atalho: el => { S.form.dias = el.dataset.v; $('#fDias').value = S.form.dias; atualizarForm(); },
   enviarFerias: () => enviarFerias(),
   altDatas: el => { const s = S.sols.find(x => x.id === el.dataset.id); S.form = { modo: 'alterar', alvo: s.id, periodo: s.periodo_id, ini: s.data_inicio, dias: String(s.dias), obs: '', abono: !!s.abono }; vMinhas(); window.scrollTo(0, 0); },
