@@ -98,7 +98,7 @@ main{max-width:1200px;width:100%;margin:0 auto;padding:24px 28px 60px;display:fl
 // =====================================================================
 // CONFIGURAÇÃO
 // =====================================================================
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const SUPABASE_URL = 'https://tvwyjayicivgtnopfbhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_HoxJqv1SAkCSY90md5um4Q_o6CE28Bt'; // chave pública (pode ficar no código)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -757,8 +757,10 @@ function vProximas() {
 // =====================================================================
 // FUNCIONÁRIOS (cadastro e períodos aquisitivos)
 // =====================================================================
+// Pode cadastrar: nível Administrar, ou Aprovar 1ª etapa com a aba Funcionários liberada
+const podeCadastrar = () => nivF() >= 4 || (nivF() >= 2 && abasFerias().includes('funcionarios'));
 function vFuncionarios() {
-  const pode = nivF() >= 4, f = S.funcSel ? funcPorId(S.funcSel) : null;
+  const pode = podeCadastrar(), f = S.funcSel ? funcPorId(S.funcSel) : null;
   const vinculados = new Set(S.funcs.filter(x => x.usuario_id && (!f || x.id !== f.id)).map(x => x.usuario_id));
   const optsUser = '<option value="">— sem login vinculado —</option>' + S.usuarios.filter(u => !vinculados.has(u.id)).map(u => `<option value="${u.id}" ${f && f.usuario_id === u.id ? 'selected' : ''}>${esc(u.nome)} · ${esc(u.email)}</option>`).join('');
   $('#view').innerHTML = (pode ? `<section class="card col"><div class="row" style="justify-content:space-between"><h1>${f ? 'Editar funcionário' : 'Cadastrar funcionário'}</h1>${f ? '<button class="chip" data-act="novoFunc">+ Novo funcionário</button>' : ''}</div>
@@ -767,7 +769,7 @@ function vFuncionarios() {
       <div style="grid-column:span 3"><label for="ffNome">Nome completo</label><input id="ffNome" class="in" value="${esc(f ? f.nome : '')}"></div>
       <div style="grid-column:span 2"><label for="ffEmp">Empresa</label><select id="ffEmp" class="in"><option value=""></option>${EMPRESAS.map(e => `<option ${f && f.empresa === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
       <div style="grid-column:span 2"><label for="ffSet">Setor</label><input id="ffSet" class="in" value="${esc(f ? f.setor || '' : '')}"></div>
-      <div style="grid-column:span 3"><label for="ffUser">Login do sistema (para a pessoa pedir as próprias férias)</label><select id="ffUser" class="in">${optsUser}</select></div>
+      <div style="grid-column:span 3"><label for="ffUser">Usuário que acessa o sistema (para a pessoa pedir as próprias férias)</label><select id="ffUser" class="in">${optsUser}</select></div>
       <div><label>&nbsp;</label><label class="row" style="gap:8px;margin:0;height:44px;cursor:pointer"><input type="checkbox" id="ffAtivo" ${!f || f.ativo ? 'checked' : ''} style="width:18px;height:18px">Ativo</label></div>
     </div>
     <div class="row"><button class="btn pri" data-act="salvarFunc">Salvar funcionário</button><span id="ffMsg" class="msg"></span></div>
@@ -792,7 +794,7 @@ function tabelaFunc(q) {
   const uNome = id => (S.usuarios.find(u => u.id === id) || {}).email || '';
   $('#fTab').innerHTML = lst.length ? `<div class="tbl"><table><thead><tr><th>Nome</th><th>Empresa</th><th>Setor</th><th>Login</th><th>Prazo mais próximo</th><th>Saldo</th><th>Situação</th><th></th></tr></thead><tbody>
     ${lst.map(f => { const ps = (f.periodos || []).filter(p => saldoInfo(p, null).disp > 0).sort((a, b) => a.data_limite < b.data_limite ? -1 : 1); const p = ps[0];
-      return `<tr><td><b>${esc(f.nome)}</b></td><td>${esc(f.empresa || '')}</td><td>${esc(f.setor || '')}</td><td class="small">${esc(uNome(f.usuario_id)) || '<span class="muted">sem login</span>'}</td><td>${p ? fmt(p.data_limite) : '—'}</td><td>${p ? saldoInfo(p, null).disp + ' dias' : '—'}</td><td>${f.ativo ? '<span class="tag t-ok">Ativo</span>' : '<span class="tag t-rv">Inativo</span>'}</td><td>${nivF() >= 4 ? `<button class="chip" data-act="editFunc" data-id="${f.id}">Editar</button>` : ''}</td></tr>`; }).join('')}
+      return `<tr><td><b>${esc(f.nome)}</b></td><td>${esc(f.empresa || '')}</td><td>${esc(f.setor || '')}</td><td class="small">${esc(uNome(f.usuario_id)) || '<span class="muted">sem login</span>'}</td><td>${p ? fmt(p.data_limite) : '—'}</td><td>${p ? saldoInfo(p, null).disp + ' dias' : '—'}</td><td>${f.ativo ? '<span class="tag t-ok">Ativo</span>' : '<span class="tag t-rv">Inativo</span>'}</td><td>${podeCadastrar() ? `<button class="chip" data-act="editFunc" data-id="${f.id}">Editar</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>` : '<p class="muted" style="margin:0">Nenhum funcionário encontrado.</p>';
 }
 
