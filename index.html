@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema de gestão · Grupo Anjos da Paz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F3F4F6;font-family:Inter,system-ui,sans-serif;color:#0E0F12;font-size:15px}
+button,input,select,textarea{font-family:inherit}
+a{color:#1F4E8C}
+.card{background:#fff;border-radius:20px;box-shadow:0 12px 32px rgba(20,22,27,.08);padding:26px}
+.muted{color:#5B616B}.small{font-size:13px}
+.tag{display:inline-block;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.t-ok{background:#E6F4EC;color:#17673A}.t-pe{background:#FFF0E5;color:#8A410C}.t-no{background:#FDECEC;color:#A11D1D}.t-rv{background:#EEF0F2;color:#3A4150}.t-bl{background:#EEF3FB;color:#1F4E8C}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border-radius:999px;font-weight:700;font-size:13px;letter-spacing:1.2px;text-transform:uppercase;border:1.5px solid #0E0F12;background:#fff;color:#0E0F12;cursor:pointer}
+.btn:hover{background:#F6F7F8}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.pri{background:#0E0F12;color:#fff;box-shadow:0 0 0 6px rgba(245,133,50,.18)}.btn.pri:hover{background:#22252B}
+.btn.red{border-color:#A11D1D;color:#A11D1D}
+.chip{min-height:40px;padding:0 16px;border-radius:999px;font-weight:600;font-size:13px;border:1.5px solid #D5D8DD;background:#fff;color:#3A4150;cursor:pointer}
+.chip.on{background:#0E0F12;border-color:#0E0F12;color:#fff}
+.seg{min-height:34px;padding:0 10px;border:1.5px solid #D5D8DD;background:#fff;color:#3A4150;font-weight:600;font-size:12px;cursor:pointer;border-radius:8px;white-space:nowrap}
+.seg.on{background:#0E0F12;border-color:#0E0F12;color:#fff}
+.ab{display:inline-flex;gap:6px;align-items:center;min-height:32px;padding:0 10px;border-radius:8px;border:1.5px dashed #D5D8DD;background:#fff;color:#8A9099;font-weight:600;font-size:12px;cursor:pointer}
+.ab.on{border-style:solid;border-color:#2E8B57;background:#E6F4EC;color:#17673A}
+label{display:block;font-size:13px;font-weight:600;color:#3A4150;margin-bottom:6px}
+.in{width:100%;height:44px;border:1.5px solid #D5D8DD;border-radius:12px;padding:0 14px;font-size:15px;color:#0E0F12;background:#fff}
+textarea.in{height:76px;padding:10px 14px;resize:vertical}
+.in:focus,.chip:focus-visible,.btn:focus-visible,.seg:focus-visible{outline:2px solid #F58532;outline-offset:2px}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.col{display:flex;flex-direction:column;gap:14px}
+.msg{font-size:14px;min-height:18px}.msg.erro{color:#A11D1D;font-weight:600}.msg.ok{color:#17673A;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#5B616B;padding:10px 12px;border-bottom:1.5px solid #E3E3E3;white-space:nowrap}
+td{padding:12px;border-bottom:1px solid #EEF0F2;vertical-align:middle}
+.tbl{overflow-x:auto}
+.box{background:#F6F7F8;border-radius:14px;padding:14px 18px}
+.alerta{border:1.5px solid #F5B98A;background:#FFF7F0;border-radius:14px;padding:14px 18px}
+.aviso{border:1.5px solid #B9CBE8;background:#EEF3FB;border-radius:14px;padding:14px 18px}
+.kpi{font-size:34px;font-weight:800;letter-spacing:-1px;margin-top:6px}
+h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.4px}h2{margin:0;font-size:18px;font-weight:800}
+/* layout */
+#app{min-height:100vh;display:flex;flex-wrap:wrap;align-items:stretch}
+.side{flex:1 1 250px;max-width:100%;background:#0E0F12;color:#fff;padding:22px 14px;display:flex;flex-direction:column;gap:18px}
+.content{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
+.top{background:#fff;border-bottom:1px solid #E3E3E3}
+.top-in{max-width:1200px;margin:0 auto;padding:14px 28px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+main{max-width:1200px;width:100%;margin:0 auto;padding:24px 28px 60px;display:flex;flex-direction:column;gap:20px}
+.nav a{text-decoration:none;display:flex;justify-content:space-between;align-items:center;min-height:38px;padding:0 12px;border-radius:10px;color:#C9CDD4;font-size:14px;cursor:pointer}
+.nav a:hover{background:rgba(255,255,255,.06)}
+.nav a.on{background:rgba(245,133,50,.16);color:#FFC79A;font-weight:700}
+.nav .top-item{color:#fff;font-weight:700;font-size:15px;min-height:42px}
+.nav .grp{display:block;color:#fff;font-weight:700;font-size:14px;padding:14px 12px 4px}
+.nav .sub{display:flex;gap:8px;align-items:center;color:#fff;font-weight:600;font-size:14px;padding:6px 12px 4px 22px}
+.nav .tab{padding-left:38px;font-size:13px;min-height:34px}
+.nav .sec{display:block;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8A9099;padding:16px 12px 6px}
+.badge{background:#F58532;color:#0E0F12;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:800}
+.bell{position:relative;width:44px;height:44px;border-radius:999px;border:1.5px solid #D5D8DD;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#0E0F12}
+.bell .n{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:999px;background:#C2410C;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.drop{position:absolute;right:0;top:52px;width:360px;max-width:90vw;background:#fff;border-radius:16px;box-shadow:0 20px 50px rgba(20,22,27,.2);z-index:20;padding:10px;max-height:70vh;overflow:auto}
+.ntf{display:block;width:100%;text-align:left;border:0;background:#fff;border-radius:10px;padding:10px 12px;cursor:pointer}
+.ntf:hover{background:#F6F7F8}.ntf.nova{background:#FFF7F0}
+#toasts{position:fixed;right:24px;bottom:24px;display:flex;flex-direction:column;gap:10px;z-index:50}
+.toast{width:360px;max-width:90vw;background:#0E0F12;color:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 20px 50px rgba(20,22,27,.3);font-size:14px}
+.toast b{color:#FFB27A}
+#modal{position:fixed;inset:0;background:rgba(14,15,18,.5);display:none;align-items:center;justify-content:center;z-index:60;padding:20px}
+#modal .card{max-width:520px;width:100%}
+/* calendário */
+.mc{display:grid;grid-template-columns:repeat(7,34px);gap:3px}
+.md{width:34px;height:32px;display:flex;align-items:center;justify-content:center;font-size:13px;border-radius:8px;color:#0E0F12}
+.md.wk{font-size:11px;font-weight:700;color:#5B616B}.md.dom{color:#8A9099}.md.ou{background:#EEF0F2;color:#3A4150}
+.md.r{background:#FFE0C7;color:#5A2A06;font-weight:600}.md.ini,.md.fim{background:#F58532;color:#0E0F12;font-weight:800}
+.md.cf{box-shadow:inset 0 0 0 2px #A11D1D}.md.ret{background:#E6F4EC;color:#17673A;font-weight:800;box-shadow:inset 0 0 0 2px #2E8B57}
+.dia{min-height:100px;border-radius:12px;padding:7px;display:flex;flex-direction:column;gap:3px;background:#F6F7F8;min-width:0}
+.dia.tem{background:#FFF4EA;box-shadow:inset 0 0 0 1.5px #F5B98A}.dia.vz{background:transparent}.dia.hoje{box-shadow:inset 0 0 0 2px #0E0F12}
+.ch{font-size:11px;font-weight:700;padding:3px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch.ok{background:#2E8B57;color:#fff}.ch.pe{background:#FFE0C7;color:#7A390A;outline:1px dashed #C2560F}
+.yd{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:11px;border-radius:5px;color:#3A4150}
+.yd.yok{background:#2E8B57;color:#fff;font-weight:700}.yd.ype{background:#FFE0C7;color:#7A390A;font-weight:700}
+.yd.y2{box-shadow:inset 0 0 0 2px #0E0F12}.yd.yfer{text-decoration:underline;text-decoration-color:#C2560F;text-decoration-thickness:2px}
+.bar{height:6px;background:#EEF0F2;border-radius:999px;overflow:hidden;width:90px}.bar span{display:block;height:100%;background:#F58532}
+.urow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:58px;padding:10px 14px;border:1.5px solid transparent;border-radius:14px;background:#fff;text-align:left;cursor:pointer}
+.urow.on{border-color:#F58532;background:#FFF9F4}
+.login{min-height:100vh;width:100%;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 30% 20%,#262D3D,#0E0F12)}
+@media (max-width:760px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.top-in,main{padding-left:16px;padding-right:16px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="modal" role="dialog" aria-modal="true"></div>
+<script>
+// =====================================================================
+// CONFIGURAÇÃO
+// =====================================================================
+const APP_VERSION = '1.0.0';
+const SUPABASE_URL = 'https://tvwyjayicivgtnopfbhj.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_HoxJqv1SAkCSY90md5um4Q_o6CE28Bt'; // chave pública (pode ficar no código)
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// =====================================================================
+// UTILITÁRIOS
+// =====================================================================
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const p2 = n => String(n).padStart(2, '0');
+const ds = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addD = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ds(d); };
+const diffD = (a, b) => Math.round((pd(b) - pd(a)) / 86400000);
+const hoje = () => ds(new Date());
+const fmt = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
+const fmtC = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
+const fmtDH = t => t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+const soDig = v => String(v || '').replace(/\D/g, '');
+const fmtCpf = v => { const d = soDig(v).slice(0, 11); return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); };
+const SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const SEMC = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const EMPRESAS = ['Anjos da Paz Terceirização e Serviços', 'Samseg Segurança', 'Rebocar Segurança', 'Rebocar Terceirização', 'MP'];
+const AREAS = ['RH / Departamento Pessoal', 'Administrativo', 'Financeiro', 'Contabilidade', 'Documentos', 'Comercial', 'Marketing', 'Escalas e Planejamento', 'Operacional', 'Diretoria'];
+const errMsg = e => (e && (e.message || e.error_description || e.erro)) || String(e);
+
+// Feriados nacionais (fixos + Sexta-feira Santa)
+const _fer = {};
+function feriados(y) {
+  if (_fer[y]) return _fer[y];
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+  const mp = {};
+  [['01-01', 'Confraternização Universal'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'], ['09-07', 'Independência'], ['10-12', 'N. Sra. Aparecida'],
+   ['11-02', 'Finados'], ['11-15', 'Proclamação da República'], ['11-20', 'Consciência Negra'], ['12-25', 'Natal']].forEach(([md, n]) => mp[y + '-' + md] = n);
+  mp[addD(ds(new Date(y, mes - 1, dia)), -2)] = 'Sexta-feira Santa';
+  return _fer[y] = mp;
+}
+const feriadoEm = s => feriados(+s.slice(0, 4))[s];
+function avisosInicio(s) {
+  const out = []; const w = pd(s).getDay();
+  if (w === 0) out.push('começa num domingo (dia de repouso)');
+  else if (w === 5 || w === 6) out.push('começa nos 2 dias antes do domingo (repouso semanal)');
+  for (let k = 0; k <= 2; k++) { const x = addD(s, k), f = feriadoEm(x); if (f) { out.push(k === 0 ? 'começa no feriado de ' + f : 'começa nos 2 dias antes do feriado de ' + f + ' (' + fmtC(x) + ')'); break; } }
+  return out;
+}
+
+// =====================================================================
+// ESTADO
+// =====================================================================
+const S = {
+  me: null, view: null,
+  sols: [], funcs: [], meuFunc: null, usuarios: [], perms: [],
+  notifs: [], vistos: new Set(), dropOpen: false,
+  // telas
+  aprovFiltro: 'vez', cal: { modo: 'mes', ano: new Date().getFullYear(), mes: new Date().getMonth(), pend: true },
+  prox: { dias: 30, pend: true }, form: null, funcSel: null, userSel: null, userDraft: null, procSel: null, aprovAberto: {}
+};
+const STATUS = {
+  aguardando_1: { l: 'Aguardando 1ª aprovação', c: 't-pe' }, aguardando_final: { l: 'Aguardando aprovação final', c: 't-pe' },
+  aprovada: { l: 'Aprovada', c: 't-ok' }, revisao: { l: 'Revisão solicitada', c: 't-bl' }, recusada: { l: 'Recusada', c: 't-no' },
+  cancelada: { l: 'Cancelada', c: 't-rv' }, substituida: { l: 'Substituída', c: 't-rv' }
+};
+const ACAO = {
+  enviada: 'Solicitação enviada', datas_alteradas: 'Datas alteradas', alteracao_pedida: 'Pedido de alteração enviado',
+  aprovada_1: 'Aprovada na 1ª etapa', aprovada_final: 'Aprovação final', revisao: 'Revisão solicitada', recusada: 'Recusada',
+  cancelada: 'Cancelada pelo colaborador', cancelada_rh: 'Cancelada pelo RH', substituida: 'Substituída pela alteração aprovada'
+};
+const ATIVOS = ['aguardando_1', 'aguardando_final', 'aprovada', 'revisao'];
+const PENDENTES = ['aguardando_1', 'aguardando_final', 'revisao'];
+const ABAS = ['minhas', 'aprovacoes', 'calendario', 'proximas', 'funcionarios'];
+const ABA_L = { minhas: 'Minhas férias', aprovacoes: 'Aprovações', calendario: 'Calendário', proximas: 'Próximas férias', funcionarios: 'Funcionários' };
+const ABAS_NIVEL = [[], ['minhas'], ['minhas', 'aprovacoes', 'calendario', 'proximas', 'funcionarios'], ['minhas', 'aprovacoes', 'calendario', 'proximas', 'funcionarios'], ['minhas', 'aprovacoes', 'calendario', 'proximas', 'funcionarios']];
+const NIV_FERIAS = ['Sem acesso', 'Solicitar', 'Aprovar 1ª etapa', 'Aprovação final', 'Administrar'];
+const NIV_PAINEL = ['Sem acesso', 'Só as demandas dele', 'Todas as áreas'];
+const NIV_CFG = ['Sem acesso', 'Administrar'];
+const PERFIS = {
+  'Colaborador': { painel: 1, ferias: 1, cfg: 0 },
+  'Aprovadora 1ª etapa': { painel: 1, ferias: 2, cfg: 0 },
+  'Diretoria': { painel: 2, ferias: 3, cfg: 0 },
+  'Administrador': { painel: 2, ferias: 4, cfg: 1 }
+};
+
+const perm = r => (S.me && S.me.permissoes && S.me.permissoes[r]) || { nivel: 0, abas: [] };
+const nivF = () => perm('ferias').nivel;
+function abasFerias() {
+  const f = perm('ferias'); if (f.nivel < 1) return [];
+  const base = (f.abas && f.abas.length) ? f.abas : ABAS_NIVEL[f.nivel];
+  return ABAS.filter(a => base.includes(a) && (a === 'minhas' || f.nivel >= 2));
+}
+function viewsPermitidas() {
+  const v = [];
+  if (perm('painel').nivel >= 1) v.push('processos');
+  abasFerias().forEach(a => v.push(a));
+  if (perm('config').nivel >= 1) v.push('usuarios');
+  return v;
+}
+
+// =====================================================================
+// MENSAGENS NA TELA
+// =====================================================================
+function toast(titulo, corpo, ms = 6000) {
+  const el = document.createElement('div'); el.className = 'toast';
+  el.innerHTML = '<b>' + esc(titulo) + '</b><div style="margin-top:4px">' + esc(corpo || '') + '</div>';
+  $('#toasts').appendChild(el); setTimeout(() => el.remove(), ms);
+}
+function modal(html) { const m = $('#modal'); m.innerHTML = '<div class="card col">' + html + '</div>'; m.style.display = 'flex'; }
+function fecharModal() { const m = $('#modal'); m.style.display = 'none'; m.innerHTML = ''; }
+function confirmar(texto) { return window.confirm(texto); }
+
+// =====================================================================
+// LOGIN
+// =====================================================================
+function telaLogin(msg) {
+  $('#app').innerHTML = `<div class="login"><div class="card col" style="max-width:420px;width:100%">
+    <img src="logo-anjos-da-paz.svg" alt="Grupo Anjos da Paz" style="height:64px;width:100%;object-fit:contain;object-position:left;background:#0E0F12;border-radius:12px;padding:10px">
+    <div><h1>Sistema de gestão</h1><p class="muted small" style="margin:6px 0 0">Acesso restrito a pessoas autorizadas.</p></div>
+    <form id="fLogin" class="col">
+      <div><label for="lEmail">E-mail</label><input id="lEmail" class="in" type="email" autocomplete="username" required></div>
+      <div><label for="lSenha">Senha</label><input id="lSenha" class="in" type="password" autocomplete="current-password" required></div>
+      <button class="btn pri" type="submit">Entrar</button>
+      <div id="lMsg" class="msg erro">${esc(msg || '')}</div>
+    </form>
+    <p class="muted small" style="margin:0">Esqueceu a senha? Fale com a administradora do sistema para redefinir.</p>
+  </div></div>`;
+  $('#fLogin').onsubmit = async e => {
+    e.preventDefault(); const m = $('#lMsg'); m.className = 'msg'; m.textContent = 'Entrando...';
+    const { error } = await sb.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lSenha').value });
+    if (error) { m.className = 'msg erro'; m.textContent = /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : /banned/i.test(error.message) ? 'Seu acesso está desativado.' : error.message; return; }
+    iniciar();
+  };
+}
+
+function telaTrocarSenha() {
+  $('#app').innerHTML = `<div class="login"><div class="card col" style="max-width:440px;width:100%">
+    <div><h1>Crie a sua senha</h1><p class="muted small" style="margin:6px 0 0">Olá, ${esc(S.me.nome)}. No primeiro acesso, troque a senha provisória por uma só sua.</p></div>
+    <form id="fSenha" class="col">
+      <div><label for="s1">Nova senha (mínimo 8 caracteres)</label><input id="s1" class="in" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div><label for="s2">Repita a nova senha</label><input id="s2" class="in" type="password" autocomplete="new-password" minlength="8" required></div>
+      <button class="btn pri" type="submit">Salvar senha</button>
+      <div id="sMsg" class="msg"></div>
+    </form></div></div>`;
+  $('#fSenha').onsubmit = async e => {
+    e.preventDefault(); const m = $('#sMsg'); const a = $('#s1').value, b = $('#s2').value;
+    if (a.length < 8) { m.className = 'msg erro'; m.textContent = 'A senha precisa ter pelo menos 8 caracteres.'; return; }
+    if (a !== b) { m.className = 'msg erro'; m.textContent = 'As senhas não são iguais.'; return; }
+    m.className = 'msg'; m.textContent = 'Salvando...';
+    const { error } = await sb.auth.updateUser({ password: a });
+    if (error) { m.className = 'msg erro'; m.textContent = /same|different/i.test(error.message) ? 'A nova senha precisa ser diferente da provisória.' : error.message; return; }
+    await sb.rpc('marcar_senha_trocada'); S.me.trocar_senha = false; montarSistema();
+  };
+}
+
+async function sair() { await sb.auth.signOut(); S.me = null; clearInterval(S.timer); telaLogin(); }
+
+async function iniciar() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return telaLogin();
+  const { data, error } = await sb.rpc('meu_perfil');
+  if (error) { await sb.auth.signOut(); return telaLogin(errMsg(error)); }
+  S.me = data;
+  if (S.me.trocar_senha) return telaTrocarSenha();
+  montarSistema();
+}
+
+// =====================================================================
+// ESTRUTURA (menu lateral + topo)
+// =====================================================================
+function menuHTML() {
+  const v = S.view, pp = perm('painel').nivel, abas = abasFerias();
+  const nApr = S.sols.filter(minhaVez).length;
+  let h = '';
+  if (pp >= 1) h += `<a class="top-item ${v === 'processos' ? 'on' : ''}" data-go="processos">${pp >= 2 ? 'Painel de processos' : 'Minhas demandas'}</a>`;
+  if (abas.length) {
+    h += `<span class="grp">RH / Departamento Pessoal</span><span class="sub"><span style="width:6px;height:6px;border-radius:9px;background:#F58532"></span>Gestão de Férias</span>`;
+    abas.forEach(a => { h += `<a class="tab ${v === a ? 'on' : ''}" data-go="${a}">${ABA_L[a]}${a === 'aprovacoes' && nApr ? ` <span class="badge">${nApr}</span>` : ''}</a>`; });
+  }
+  if (perm('config').nivel >= 1) h += `<span class="sec">Configurações</span><a class="${v === 'usuarios' ? 'on' : ''}" data-go="usuarios">Usuários e permissões</a>`;
+  return h;
+}
+const TITULOS = {
+  processos: ['Visão geral', 'Painel de processos'], minhas: ['RH · Gestão de Férias', 'Minhas férias'], aprovacoes: ['RH · Gestão de Férias', 'Aprovações'],
+  calendario: ['RH · Gestão de Férias', 'Calendário'], proximas: ['RH · Gestão de Férias', 'Próximas férias'], funcionarios: ['RH · Gestão de Férias', 'Funcionários'],
+  usuarios: ['Configurações', 'Usuários e permissões']
+};
+function montarSistema() {
+  $('#app').innerHTML = `
+  <aside class="side">
+    <div style="display:flex;flex-direction:column;gap:10px;padding:0 6px">
+      <img src="logo-anjos-da-paz.svg" alt="Grupo Anjos da Paz" style="height:52px;width:100%;object-fit:contain;object-position:left">
+      <span style="font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#C9CDD4">Sistema de gestão</span>
+    </div>
+    <nav class="nav" id="menu" aria-label="Menu principal" style="display:flex;flex-direction:column;gap:2px"></nav>
+    <div style="margin-top:auto;border-top:1px solid #262A31;padding:14px 6px 0;font-size:12px;color:#8A9099" id="notifStatus"></div>
+  </aside>
+  <div class="content">
+    <header class="top"><div class="top-in">
+      <div style="display:flex;flex-direction:column;gap:2px"><span class="small muted" id="tCrumb"></span><span style="font-size:20px;font-weight:800;letter-spacing:-.4px" id="tTitulo"></span></div>
+      <div class="row" style="gap:14px">
+        <div style="position:relative">
+          <button class="bell" data-act="sino" aria-label="Notificações" id="bell"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
+          <div id="drop"></div>
+        </div>
+        <span class="small muted"><b style="color:#0E0F12">${esc(S.me.nome)}</b></span>
+        <button class="chip" data-act="sair">Sair</button>
+      </div>
+    </div></header>
+    <main id="view"></main>
+  </div>`;
+  const vs = viewsPermitidas();
+  if (!vs.length) { $('#view').innerHTML = '<div class="card">Você ainda não tem acesso a nenhum módulo. Fale com a administradora.</div>'; return; }
+  const h = location.hash.slice(1);
+  S.view = vs.includes(h) ? h : (vs.includes('aprovacoes') && nivF() >= 2 ? 'aprovacoes' : vs[0]);
+  carregarTudo().then(() => { render(); iniciarNotificacoes(); });
+}
+function irPara(v) {
+  if (!viewsPermitidas().includes(v)) return;
+  S.view = v; history.replaceState(null, '', '#' + v); render(); window.scrollTo(0, 0);
+}
+function render() {
+  $('#menu').innerHTML = menuHTML();
+  const t = TITULOS[S.view] || ['', ''];
+  $('#tCrumb').textContent = t[0];
+  $('#tTitulo').textContent = S.view === 'processos' && perm('painel').nivel < 2 ? 'Minhas demandas' : t[1];
+  document.title = (S.notifs.length ? '(' + S.notifs.length + ') ' : '') + t[1] + ' · Sistema de gestão';
+  const fn = { processos: vProcessos, minhas: vMinhas, aprovacoes: vAprovacoes, calendario: vCalendario, proximas: vProximas, funcionarios: vFuncionarios, usuarios: vUsuarios }[S.view];
+  fn && fn();
+}
+
+// =====================================================================
+// DADOS
+// =====================================================================
+async function carregarTudo() {
+  const tarefas = [];
+  if (nivF() >= 1 || perm('painel').nivel >= 1) {
+    tarefas.push(sb.from('ferias_solicitacoes')
+      .select('*, funcionario:ferias_funcionarios(id,nome,empresa,setor,usuario_id), periodo:ferias_periodos(id,periodo,dias_direito,data_limite), historico:ferias_historico(acao,autor_nome,mensagem,detalhe,criado_em)')
+      .order('data_inicio').then(r => { if (r.error) throw r.error; S.sols = r.data.map(s => ({ ...s, historico: (s.historico || []).sort((a, b) => a.criado_em < b.criado_em ? -1 : 1) })); }));
+    tarefas.push(sb.from('ferias_funcionarios').select('*, periodos:ferias_periodos(*)').order('nome')
+      .then(r => { if (r.error) throw r.error; S.funcs = r.data; S.meuFunc = r.data.find(f => f.usuario_id === S.me.id) || null; }));
+  }
+  if (perm('config').nivel >= 1 || nivF() >= 2) {
+    tarefas.push(sb.from('usuarios').select('*').order('nome').then(r => { if (r.error) throw r.error; S.usuarios = r.data; }));
+  }
+  if (perm('config').nivel >= 1) {
+    tarefas.push(sb.from('permissoes').select('*').then(r => { if (r.error) throw r.error; S.perms = r.data; }));
+  }
+  try { await Promise.all(tarefas); } catch (e) { toast('Erro ao carregar dados', errMsg(e)); }
+}
+const funcPorId = id => S.funcs.find(f => f.id === id);
+const solsAtivas = () => S.sols.filter(s => ATIVOS.includes(s.status));
+// aprovadas que têm um pedido de alteração em andamento continuam valendo, mas não contam em dobro no saldo
+function substituidasPendentes(ignorar) {
+  return new Set(S.sols.filter(a => a.substitui_id && PENDENTES.concat(['aguardando_1', 'aguardando_final']).includes(a.status) && a.id !== ignorar).map(a => a.substitui_id));
+}
+function minhaVez(s) {
+  const n = nivF();
+  return (s.status === 'aguardando_1' && n === 2) || (s.status === 'aguardando_final' && n >= 3);
+}
+function podeDecidir(s) {
+  const n = nivF();
+  return (s.status === 'aguardando_1' && n >= 2) || (s.status === 'aguardando_final' && n >= 3);
+}
+
+// =====================================================================
+// REGRAS DE FÉRIAS (espelho das regras do banco, para mostrar na hora)
+// =====================================================================
+function saldoInfo(per, ignorar) {
+  const subst = substituidasPendentes(ignorar);
+  const cont = S.sols.filter(s => s.periodo_id === per.id && ATIVOS.includes(s.status) && s.id !== ignorar && !subst.has(s.id));
+  const usados = cont.reduce((a, s) => a + s.dias, 0);
+  return { dir: per.dias_direito, usados, disp: per.dias_direito - usados, n: cont.length, has14: cont.some(s => s.dias >= 14), cont };
+}
+function regras(per, funcId, ini, dias, ignorar) {
+  const n = parseInt(dias, 10) || 0;
+  const okData = /^\d{4}-\d{2}-\d{2}$/.test(ini || '');
+  const fim = okData && n > 0 ? addD(ini, n - 1) : '';
+  const si = saldoInfo(per, ignorar);
+  const cnt = si.n + 1, tot = si.usados + n, sobra = per.dias_direito - tot, has14 = si.has14 || n >= 14;
+  const subst = substituidasPendentes(ignorar);
+  const sobrepoe = okData && n > 0 && S.sols.some(s => s.funcionario_id === funcId && ATIVOS.includes(s.status) && s.id !== ignorar && !subst.has(s.id) && s.data_inicio <= fim && s.data_fim >= ini);
+  const it = [];
+  it.push({ ok: okData && n > 0, t: 'Data de início e quantidade de dias informadas' });
+  it.push({ ok: n >= 5, t: n >= 5 ? 'Período com no mínimo 5 dias (' + n + ' dias)' : 'O período precisa ter no mínimo 5 dias' });
+  it.push({ ok: okData && ini >= hoje(), t: 'Começa hoje ou depois' });
+  it.push({ ok: !!fim && fim <= per.data_limite, t: 'Termina até a data limite de gozo (' + fmt(per.data_limite) + ')' });
+  let tSaldo = 'Cabe no saldo: ' + n + ' de ' + si.disp + ' dias disponíveis', okSaldo = n <= si.disp;
+  if (!okSaldo) tSaldo = 'Passa do saldo: você tem ' + si.disp + ' dias disponíveis';
+  else if (sobra >= 1 && sobra <= 4) { okSaldo = false; tSaldo = 'Sobrariam ' + sobra + ' dias, menos que o mínimo de 5 para um próximo período'; }
+  else if (sobra > 0 && cnt === 3) { okSaldo = false; tSaldo = 'Este seria o 3º período e ainda sobrariam ' + sobra + ' dias: o último período precisa completar o saldo'; }
+  it.push({ ok: okSaldo, t: tSaldo });
+  const ok14 = has14 || sobra >= 14;
+  it.push({ ok: ok14, t: has14 ? 'Existe um período com 14 dias ou mais' : (ok14 ? 'Ainda sobra saldo para um período de 14 dias ou mais' : 'Um dos períodos precisa ter no mínimo 14 dias: com essa quantidade não sobraria saldo para isso') });
+  it.push({ ok: cnt <= 3, t: 'Este será o ' + cnt + 'º de no máximo 3 períodos' });
+  it.push({ ok: !sobrepoe, t: sobrepoe ? 'Você já tem férias pedidas ou aprovadas nessas datas' : 'Sem sobreposição com outras férias suas' });
+  return { itens: it, ok: it.every(x => x.ok), fim, ret: fim ? addD(fim, 1) : '', n };
+}
+
+// Mini calendário com o período grifado (e dias de outras pessoas, se houver)
+function miniCal(ini, fim, outros) {
+  if (!ini || !fim) return '';
+  const ret = addD(fim, 1); outros = outros || [];
+  const a = pd(ini), b = pd(ret);
+  let y = a.getFullYear(), m = a.getMonth(), html = '', guard = 0;
+  while ((y < b.getFullYear() || (y === b.getFullYear() && m <= b.getMonth())) && guard++ < 3) {
+    let c = '';
+    ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].forEach(x => c += `<span class="md wk">${x}</span>`);
+    for (let i = 0; i < new Date(y, m, 1).getDay(); i++) c += '<span class="md"></span>';
+    const nd = new Date(y, m + 1, 0).getDate();
+    for (let d = 1; d <= nd; d++) {
+      const s = y + '-' + p2(m + 1) + '-' + p2(d), w = new Date(y, m, d).getDay();
+      const dentro = s >= ini && s <= fim, outro = outros.some(o => s >= o.ini && s <= o.fim);
+      let cls = w === 0 ? 'dom' : '';
+      if (outro) cls = 'ou';
+      if (dentro) cls = 'r';
+      if (s === ini) cls = 'r ini'; if (s === fim) cls = 'r fim';
+      if (dentro && outro) cls += ' cf';
+      if (s === ret) cls = 'ret';
+      c += `<span class="md ${cls}" ${feriadoEm(s) ? 'title="' + esc(feriadoEm(s)) + '"' : ''}>${d}</span>`;
+    }
+    html += `<div style="display:flex;flex-direction:column;gap:6px"><b style="font-size:14px;text-align:center">${MES[m]} ${y}</b><div class="mc">${c}</div></div>`;
+    m++; if (m > 11) { m = 0; y++; }
+  }
+  return `<div class="row" style="gap:22px;align-items:flex-start">${html}</div>
+    <div class="row small" style="gap:14px;color:#3A4150"><span class="row" style="gap:6px"><span class="md r ini" style="width:18px;height:18px"></span>Início e fim</span>
+    <span class="row" style="gap:6px"><span class="md r" style="width:18px;height:18px"></span>Férias</span>
+    ${outros.length ? '<span class="row" style="gap:6px"><span class="md ou" style="width:18px;height:18px"></span>Outras pessoas</span><span class="row" style="gap:6px"><span class="md r cf" style="width:18px;height:18px"></span>Conflito</span>' : ''}
+    <span class="row" style="gap:6px"><span class="md ret" style="width:18px;height:18px"></span>Retorno</span></div>`;
+}
+function resumoDatas(ini, fim) {
+  if (!fim) return '';
+  const ret = addD(fim, 1);
+  return `<div class="grid g3">
+    <div style="background:#FFF0E5;border-radius:14px;padding:12px 16px"><div class="small" style="font-weight:700;color:#8A410C">PRIMEIRO DIA</div><div style="font-weight:800;margin-top:4px">${SEM[pd(ini).getDay()]}, ${fmt(ini)}</div></div>
+    <div style="background:#FFF0E5;border-radius:14px;padding:12px 16px"><div class="small" style="font-weight:700;color:#8A410C">ÚLTIMO DIA</div><div style="font-weight:800;margin-top:4px">${SEM[pd(fim).getDay()]}, ${fmt(fim)}</div></div>
+    <div style="background:#E6F4EC;border-radius:14px;padding:12px 16px"><div class="small" style="font-weight:700;color:#17673A">VOLTA AO TRABALHO</div><div style="font-weight:800;margin-top:4px">${SEM[pd(ret).getDay()]}, ${fmt(ret)}</div></div>
+  </div>`;
+}
+const histHTML = h => !h || !h.length ? '' : `<div class="col" style="gap:6px"><span class="small" style="font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#3A4150">Histórico</span>
+  ${h.map(x => `<div class="small" style="line-height:1.5"><span class="muted">${fmtDH(x.criado_em)}</span> · <b>${esc(ACAO[x.acao] || x.acao)}</b> por ${esc(x.autor_nome)}${x.detalhe ? ' · ' + esc(x.detalhe) : ''}${x.mensagem ? ' — “' + esc(x.mensagem) + '”' : ''}</div>`).join('')}</div>`;
+const tagSt = st => `<span class="tag ${STATUS[st].c}">${STATUS[st].l}</span>`;
+const nomeCurto = n => String(n || '').split(' ').slice(0, 2).join(' ');
+
+// =====================================================================
+// MINHAS FÉRIAS (colaborador)
+// =====================================================================
+function periodosAbertos() {
+  return ((S.meuFunc && S.meuFunc.periodos) || []).slice().sort((a, b) => a.data_limite < b.data_limite ? -1 : 1);
+}
+function novoForm() {
+  const pers = periodosAbertos().filter(p => p.data_limite >= hoje() && saldoInfo(p, null).disp > 0);
+  return { modo: 'nova', alvo: null, periodo: (pers[0] || periodosAbertos()[0] || {}).id, ini: '', dias: '' };
+}
+function vMinhas() {
+  const v = $('#view');
+  if (!S.meuFunc) { v.innerHTML = '<div class="card">Seu login ainda não está vinculado a um cadastro de funcionário. Fale com o RH.</div>'; return; }
+  if (!periodosAbertos().length) { v.innerHTML = '<div class="card">Ainda não há período aquisitivo cadastrado para você. Fale com o RH.</div>' + '<div id="mLista"></div>'; listaMinhas(); return; }
+  if (!S.form) S.form = novoForm();
+  v.innerHTML = `<div class="row" style="align-items:flex-start;gap:20px">
+    <section class="card col" style="flex:999 1 540px;min-width:0">
+      <div><h1 id="fTit"></h1><p class="muted small" style="margin:6px 0 0">Você pode agendar os períodos separadamente, até 3 no total. Pela CLT, um deles precisa ter no mínimo 14 dias e os outros no mínimo 5 dias.</p></div>
+      <div id="fModo"></div>
+      <div class="grid g3">
+        <div><label for="fPer">Período aquisitivo</label><select id="fPer" class="in" data-in="fPer"></select></div>
+        <div><label for="fIni">Início das férias</label><input id="fIni" type="date" class="in" data-in="fIni" min="${hoje()}"></div>
+        <div><label for="fDias">Quantidade de dias</label><input id="fDias" type="number" min="5" max="30" class="in" data-in="fDias"></div>
+      </div>
+      <div class="row small"><span class="muted">Atalhos:</span>${[5, 10, 14, 15, 20, 30].map(n => `<button class="chip" data-act="atalho" data-v="${n}">${n} dias</button>`).join('')}</div>
+      <div id="fResumo"></div><div id="fCal"></div><div id="fAvisos"></div>
+      <div class="box col" style="gap:8px"><span class="small" style="font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#3A4150">Regras conferidas</span><div id="fRegras" class="col" style="gap:6px"></div></div>
+      <div id="fConf"></div>
+      <div><label for="fObs" id="fObsL"></label><textarea id="fObs" class="in" data-in="fObs"></textarea></div>
+      <div class="row"><button class="btn pri" id="fEnviar" data-act="enviarFerias"></button><span class="small muted" id="fFluxo"></span></div>
+      <div id="fMsg" class="msg"></div>
+    </section>
+    <aside class="col" style="flex:1 1 320px;min-width:0;gap:20px"><section class="card col" id="mSaldo"></section><section class="card col" id="mLista"></section></aside>
+  </div>`;
+  preencherForm(); atualizarForm(); listaMinhas();
+}
+function preencherForm() {
+  const f = S.form, alt = f.modo !== 'nova';
+  $('#fTit').textContent = f.modo === 'pedir_alt' ? 'Pedir alteração das férias' : f.modo === 'alterar' ? 'Alterar datas do pedido' : 'Agendar um período de férias';
+  $('#fPer').innerHTML = periodosAbertos().map(p => `<option value="${p.id}" ${p.id === f.periodo ? 'selected' : ''}>${esc(p.periodo)} · até ${fmt(p.data_limite)}</option>`).join('');
+  $('#fPer').disabled = alt;
+  $('#fIni').value = f.ini; $('#fDias').value = f.dias; $('#fObs').value = f.obs || '';
+  const alvo = f.alvo && S.sols.find(s => s.id === f.alvo);
+  $('#fModo').innerHTML = !alt ? '' : `<div class="aviso row" style="justify-content:space-between">
+    <div class="col" style="gap:4px;flex:1 1 320px"><b>${f.modo === 'pedir_alt' ? 'Alterando férias aprovadas de ' : 'Alterando o pedido de '}${fmt(alvo.data_inicio)} a ${fmt(alvo.data_fim)}</b>
+    <span class="small">${f.modo === 'pedir_alt' ? 'As datas aprovadas continuam valendo até a alteração ser aprovada. Se for recusada, nada muda.' : 'O pedido volta para o início da aprovação e o histórico guarda as datas antigas.'}</span></div>
+    <button class="chip" data-act="desistirAlt">Desistir da alteração</button></div>`;
+  $('#fObsL').textContent = alt ? 'Motivo da alteração (obrigatório)' : 'Observação (opcional)';
+  $('#fObs').placeholder = alt ? 'Ex.: combinei com a colega para não sairmos juntas.' : 'Ex.: viagem em família já programada.';
+  $('#fEnviar').textContent = f.modo === 'pedir_alt' ? 'Enviar pedido de alteração' : f.modo === 'alterar' ? 'Salvar alteração' : 'Enviar solicitação';
+  $('#fFluxo').textContent = nivF() >= 2 ? 'Vai direto para a aprovação final.' : 'Vai para a 1ª aprovação (RH) e depois para a aprovação final.';
+}
+let _confT = null, _confSeq = 0;
+function atualizarForm() {
+  const f = S.form, per = periodosAbertos().find(p => p.id === f.periodo);
+  if (!per) return;
+  const r = regras(per, S.meuFunc.id, f.ini, f.dias, f.alvo);
+  $('#fResumo').innerHTML = resumoDatas(f.ini, r.fim);
+  $('#fCal').innerHTML = miniCal(f.ini, r.fim);
+  $('#fRegras').innerHTML = r.itens.map(x => `<div class="row small" style="gap:8px;align-items:flex-start;flex-wrap:nowrap"><b style="color:${x.ok ? '#17673A' : '#A11D1D'}">${x.ok ? '✓' : '✗'}</b><span>${esc(x.t)}</span></div>`).join('');
+  const av = f.ini ? avisosInicio(f.ini) : [];
+  $('#fAvisos').innerHTML = av.length ? `<div class="alerta small"><b>Atenção:</b> este período ${esc(av.join('; '))}. Pela CLT (art. 134, §3º), as férias não podem começar nos 2 dias que antecedem feriado ou o repouso semanal. Confira a data.</div>` : '';
+  const alt = f.modo !== 'nova';
+  $('#fEnviar').disabled = !r.ok || (alt && !(f.obs || '').trim());
+  document.querySelectorAll('[data-act="atalho"]').forEach(b => b.classList.toggle('on', +b.dataset.v === r.n));
+  saldoCard(per, f.alvo);
+  // conflitos com colegas
+  clearTimeout(_confT); const seq = ++_confSeq; const cf = $('#fConf');
+  if (!r.fim) { cf.innerHTML = ''; return; }
+  _confT = setTimeout(async () => {
+    const { data, error } = await sb.rpc('ferias_conflitos', { p_inicio: f.ini, p_fim: r.fim });
+    if (seq !== _confSeq || !document.body.contains(cf)) return;
+    if (error) { cf.innerHTML = '<div class="msg erro">' + esc(errMsg(error)) + '</div>'; return; }
+    cf.innerHTML = data && data.length ? `<div class="alerta col" style="gap:8px"><b>Outra pessoa também pediu férias nesse período</b>
+      ${data.map(x => `<div class="row" style="gap:10px"><b>${esc(x.colega)}</b><span>${fmt(x.inicio)} a ${fmt(x.fim)}</span>${tagSt(x.situacao)}</div>`).join('')}
+      <span class="small muted">Se quiser, converse diretamente com ${data.length > 1 ? 'essas pessoas' : 'ela'} para tentar alinhar as datas. O conflito não impede o envio.</span></div>`
+      : '<div class="msg ok">✓ Nenhum colega com férias nesse período.</div>';
+  }, 350);
+}
+function saldoCard(per, ignorar) {
+  const si = saldoInfo(per, ignorar); const pct = Math.min(100, Math.round(si.usados / si.dir * 100));
+  const falta = diffD(hoje(), per.data_limite);
+  $('#mSaldo').innerHTML = `<span class="small" style="font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#B4500E">Período aquisitivo ${esc(per.periodo)}</span>
+    <div class="row" style="gap:8px;align-items:baseline"><span style="font-size:44px;font-weight:800;letter-spacing:-1.5px">${si.disp}</span><span class="muted">de ${si.dir} dias ainda para agendar</span></div>
+    <div style="height:10px;background:#EEF0F2;border-radius:999px;overflow:hidden"><div style="width:${pct}%;height:100%;background:#F58532"></div></div>
+    <div class="row small muted" style="justify-content:space-between"><span>${si.usados} dias agendados</span><span>${si.n} de 3 períodos usados</span></div>
+    <div style="border-top:1px solid #EEF0F2;padding-top:12px"><div class="small muted">Prazo limite para tirar as férias</div><div style="font-size:20px;font-weight:800">${fmt(per.data_limite)}</div>
+    ${falta <= 90 && si.disp > 0 ? `<div class="small" style="color:#A11D1D;font-weight:700;margin-top:4px">Faltam ${falta} dias para o prazo</div>` : ''}</div>`;
+}
+function listaMinhas() {
+  const el = $('#mLista'); if (!el || !S.meuFunc) return;
+  const minhas = S.sols.filter(s => s.funcionario_id === S.meuFunc.id).sort((a, b) => a.data_inicio < b.data_inicio ? 1 : -1);
+  const temAltPend = id => S.sols.some(a => a.substitui_id === id && PENDENTES.includes(a.status));
+  el.innerHTML = `<h2>Minhas solicitações</h2>` + (minhas.length ? minhas.map(s => {
+    const ult = s.historico[s.historico.length - 1];
+    const acoes = [];
+    if (PENDENTES.includes(s.status)) { acoes.push(`<button class="chip" data-act="altDatas" data-id="${s.id}">Alterar datas</button>`); acoes.push(`<button class="chip" data-act="cancelarSol" data-id="${s.id}">Cancelar</button>`); }
+    if (s.status === 'aprovada' && !temAltPend(s.id) && s.data_inicio > hoje()) acoes.push(`<button class="chip" data-act="pedirAlt" data-id="${s.id}">Pedir alteração</button>`);
+    return `<div class="col" style="gap:6px;padding-bottom:12px;border-bottom:1px solid #EEF0F2">
+      <div class="row" style="justify-content:space-between"><b>${fmtC(s.data_inicio)} a ${fmt(s.data_fim)}</b>${tagSt(s.status)}</div>
+      <span class="small muted">${s.dias} dias · período ${esc(s.periodo ? s.periodo.periodo : '')}${s.tipo === 'alteracao' ? ' · pedido de alteração' : ''}${temAltPend(s.id) ? ' · alteração em andamento' : ''}</span>
+      ${ult && ult.mensagem && ['revisao', 'recusada', 'cancelada_rh'].includes(ult.acao) ? `<div class="aviso small"><b>${esc(ult.autor_nome)}:</b> ${esc(ult.mensagem)}</div>` : ''}
+      ${acoes.length ? '<div class="row" style="gap:6px">' + acoes.join('') + '</div>' : ''}
+    </div>`;
+  }).join('') : '<p class="muted small" style="margin:0">Você ainda não tem solicitações.</p>');
+}
+async function enviarFerias() {
+  const f = S.form, per = periodosAbertos().find(p => p.id === f.periodo), m = $('#fMsg');
+  const r = regras(per, S.meuFunc.id, f.ini, f.dias, f.alvo);
+  if (!r.ok) return;
+  const obs = (f.obs || '').trim();
+  $('#fEnviar').disabled = true; m.className = 'msg'; m.textContent = 'Enviando...';
+  let res;
+  if (f.modo === 'nova') res = await sb.rpc('ferias_solicitar', { p_periodo: per.id, p_inicio: f.ini, p_fim: r.fim, p_obs: obs || null });
+  else if (f.modo === 'alterar') res = await sb.rpc('ferias_alterar', { p_id: f.alvo, p_inicio: f.ini, p_fim: r.fim, p_motivo: obs });
+  else res = await sb.rpc('ferias_pedir_alteracao', { p_id: f.alvo, p_inicio: f.ini, p_fim: r.fim, p_motivo: obs });
+  if (res.error) { m.className = 'msg erro'; m.textContent = errMsg(res.error); $('#fEnviar').disabled = false; return; }
+  toast(f.modo === 'nova' ? 'Solicitação enviada' : 'Alteração enviada', 'Você recebe um aviso quando for aprovada.');
+  await carregarTudo(); S.form = novoForm(); render();
+}
+
+// =====================================================================
+// APROVAÇÕES
+// =====================================================================
+const FILTROS = { vez: 'Aguardando minha aprovação', andamento: 'Em andamento', aprovada: 'Aprovadas', revisao: 'Em revisão', recusada: 'Recusadas', todas: 'Todas' };
+function conflitosDe(s, ini, fim) {
+  ini = ini || s.data_inicio; fim = fim || s.data_fim;
+  const subst = substituidasPendentes(null);
+  return S.sols.filter(o => o.funcionario_id !== s.funcionario_id && ATIVOS.includes(o.status) && !subst.has(o.id) && o.data_inicio <= fim && o.data_fim >= ini);
+}
+function vAprovacoes() {
+  const f = S.aprovFiltro;
+  const lista = S.sols.filter(s => f === 'vez' ? minhaVez(s) : f === 'andamento' ? PENDENTES.includes(s.status) : f === 'todas' ? true : s.status === f)
+    .sort((a, b) => a.data_inicio < b.data_inicio ? -1 : 1);
+  $('#view').innerHTML = `<div class="row">${Object.entries(FILTROS).map(([k, l]) => `<button class="chip ${k === f ? 'on' : ''}" data-act="filtroAprov" data-v="${k}">${l}${k === 'vez' ? ' (' + S.sols.filter(minhaVez).length + ')' : ''}</button>`).join('')}</div>`
+    + (lista.length ? lista.map(cardAprov).join('') : '<div class="card muted">Nenhuma solicitação neste filtro.</div>');
+  lista.forEach(s => { if (S.aprovAberto[s.id]) renderSim(s.id); });
+}
+function cardAprov(s) {
+  const fu = s.funcionario || {}, per = s.periodo || {};
+  const cf = conflitosDe(s);
+  const si = per.id ? saldoInfo(per, s.substitui_id) : null;
+  const antigo = s.substitui_id && S.sols.find(x => x.id === s.substitui_id);
+  const vez = podeDecidir(s);
+  const box = (t, v) => `<div style="background:#F6F7F8;border-radius:14px;padding:12px 14px"><div class="small muted" style="text-transform:uppercase;letter-spacing:1px;font-weight:600">${t}</div><div style="font-size:17px;font-weight:800;margin-top:4px">${v}</div></div>`;
+  return `<section class="card col" style="${minhaVez(s) ? 'outline:2px solid #F58532' : ''}">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div class="col" style="gap:4px"><h2 style="font-size:20px">${esc(fu.nome)}</h2>
+      <span class="small muted">${esc([fu.empresa, fu.setor].filter(Boolean).join(' · '))} · Período aquisitivo ${esc(per.periodo || '')} · prazo limite ${fmt(per.data_limite)}</span></div>
+      ${tagSt(s.status)}
+    </div>
+    ${antigo ? `<div class="aviso small"><b>Pedido de alteração.</b> Substitui as férias aprovadas de ${fmt(antigo.data_inicio)} a ${fmt(antigo.data_fim)}, que continuam valendo até esta aprovação.</div>` : ''}
+    <div class="grid g4">${box('Início', fmt(s.data_inicio))}${box('Último dia', fmt(s.data_fim))}${box('Dias', s.dias)}${box('Saldo após', si ? si.disp + ' dias' : '—')}</div>
+    ${cf.length ? `<div class="alerta row small" style="gap:10px"><b>Conflito de datas com:</b>${cf.map(o => `<span>${esc(o.funcionario.nome)} — ${fmtC(o.data_inicio)} a ${fmt(o.data_fim)}</span>${tagSt(o.status)}`).join('')}</div>` : ''}
+    <div><button class="chip" data-act="toggleSim" data-id="${s.id}">${S.aprovAberto[s.id] ? 'Fechar calendário' : 'Conferir no calendário e sugerir datas'}</button></div>
+    <div id="sim-${s.id}"></div>
+    ${histHTML(s.historico)}
+    ${vez ? `<div><label for="msg-${s.id}">Mensagem ao colaborador (obrigatória para revisão ou recusa)</label><textarea id="msg-${s.id}" class="in" placeholder="Ex.: Podemos começar no dia 11/01 para não coincidir com a colega?"></textarea></div>
+      ${s.status === 'aguardando_1' && nivF() >= 3 && !minhaVez(s) ? '<span class="small muted">Esta etapa normalmente é da aprovadora de RH. Se você aprovar aqui, o pedido segue para a aprovação final.</span>' : ''}
+      <div class="row"><button class="btn pri" data-act="decidir" data-id="${s.id}" data-a="aprovar">Aprovar</button><button class="btn" data-act="decidir" data-id="${s.id}" data-a="revisao">Pedir revisão</button><button class="btn red" data-act="decidir" data-id="${s.id}" data-a="recusar">Recusar</button></div>
+      <div class="msg" id="dmsg-${s.id}"></div>` : ''}
+    ${nivF() >= 4 && s.status === 'aprovada' ? `<div><button class="chip" data-act="cancelarRH" data-id="${s.id}">Cancelar estas férias (RH)</button></div>` : ''}
+  </section>`;
+}
+function sugestoes(s, ini, n) {
+  const per = s.periodo; if (!per) return [];
+  const base = pd(ini || s.data_inicio); const out = [];
+  const tentaMes = (y, m) => {
+    const lst = []; const nd = new Date(y, m + 1, 0).getDate();
+    for (let d = 1; d <= nd; d++) {
+      const a = y + '-' + p2(m + 1) + '-' + p2(d), b = addD(a, n - 1);
+      if (a < hoje() || b > per.data_limite) continue;
+      if ([0, 5, 6].includes(pd(a).getDay())) continue;
+      if ([0, 1, 2].some(k => feriadoEm(addD(a, k)))) continue;
+      if (conflitosDe(s, a, b).length) continue;
+      lst.push({ a, b, dist: Math.abs(diffD(ds(base), a)) });
+    }
+    return lst.sort((x, y2) => x.dist - y2.dist).slice(0, 3);
+  };
+  let y = base.getFullYear(), m = base.getMonth(), r = tentaMes(y, m), titulo = 'Melhores datas em ' + MES[m] + ' ' + y + ' para ' + n + ' dias';
+  if (!r.length) { m++; if (m > 11) { m = 0; y++; } r = tentaMes(y, m); titulo = 'Nenhuma data livre no mês pedido. Melhores datas em ' + MES[m] + ' ' + y; }
+  if (!r.length) titulo = 'Nenhuma data sem conflito neste mês nem no seguinte.';
+  return { titulo, r };
+}
+function renderSim(id) {
+  const s = S.sols.find(x => x.id === id), el = $('#sim-' + id); if (!s || !el) return;
+  const st = S.aprovAberto[id]; if (!st) { el.innerHTML = ''; return; }
+  const n = parseInt(st.dias, 10) || 0, fim = st.ini && n > 0 ? addD(st.ini, n - 1) : '';
+  const outros = fim ? conflitosDe(s, st.ini, fim).map(o => ({ ini: o.data_inicio, fim: o.data_fim })) : [];
+  const nconf = fim ? (() => { let c = 0; for (let i = 0; i < n; i++) { const d = addD(st.ini, i); if (outros.some(o => d >= o.ini && d <= o.fim)) c++; } return c; })() : 0;
+  const sg = fim ? sugestoes(s, st.ini, n) : { titulo: '', r: [] };
+  el.innerHTML = `<div style="border:1.5px solid #E3E3E3;border-radius:16px;padding:18px" class="col">
+    <div class="row" style="align-items:flex-end">
+      <div style="flex:1 1 170px"><label for="si-${id}">Início</label><input id="si-${id}" type="date" class="in" value="${st.ini}" data-in="simIni" data-id="${id}"></div>
+      <div style="flex:0 1 120px"><label for="sd-${id}">Dias</label><input id="sd-${id}" type="number" min="5" max="30" class="in" value="${st.dias}" data-in="simDias" data-id="${id}"></div>
+      <button class="chip" data-act="simVoltar" data-id="${id}">Voltar ao pedido</button>
+      ${podeDecidir(s) ? `<button class="chip on" data-act="simUsar" data-id="${id}">Usar na mensagem</button>` : ''}
+    </div>
+    ${fim ? `<div class="row small"><span><b>${fmt(st.ini)}</b> até <b>${fmt(fim)}</b></span><span class="muted">· volta ${fmt(addD(fim, 1))}</span><span class="tag ${nconf ? 't-no' : 't-ok'}">${nconf ? nconf + ' dias em conflito' : 'Sem conflito de datas'}</span></div>
+    <div class="box col" style="gap:8px"><b class="small">${esc(sg.titulo)}</b><div class="row" style="gap:8px">${sg.r.map(x => `<button class="chip" style="border-color:#2E8B57;color:#17673A" data-act="simPick" data-id="${id}" data-v="${x.a}">${SEMC[pd(x.a).getDay()]}, ${fmtC(x.a)} → ${fmtC(x.b)}</button>`).join('')}</div>
+    <span class="small muted">Datas sem conflito, da mais próxima do pedido para a mais distante. Não sugere início na sexta, sábado, domingo ou nos 2 dias antes de feriado, e respeita o prazo limite de gozo.</span></div>
+    ${miniCal(st.ini, fim, outros)}` : ''}
+  </div>`;
+}
+async function decidir(id, acao) {
+  const msg = ($('#msg-' + id) || {}).value || '', m = $('#dmsg-' + id);
+  if (acao !== 'aprovar' && !msg.trim()) { m.className = 'msg erro'; m.textContent = 'Escreva a mensagem ao colaborador explicando o motivo.'; return; }
+  if (!confirmar({ aprovar: 'Aprovar esta solicitação?', revisao: 'Devolver para o colaborador revisar?', recusar: 'Recusar esta solicitação?' }[acao])) return;
+  m.className = 'msg'; m.textContent = 'Salvando...';
+  const { error } = await sb.rpc('ferias_decidir', { p_id: id, p_acao: acao, p_mensagem: msg.trim() || null });
+  if (error) { m.className = 'msg erro'; m.textContent = errMsg(error); return; }
+  toast('Feito', { aprovar: 'Solicitação aprovada.', revisao: 'Devolvida para revisão.', recusar: 'Solicitação recusada.' }[acao]);
+  delete S.aprovAberto[id]; await carregarTudo(); render();
+}
+
+// =====================================================================
+// CALENDÁRIO (mês e ano)
+// =====================================================================
+function feriasCal() {
+  const st = S.cal.pend ? ATIVOS : ['aprovada'];
+  return S.sols.filter(s => st.includes(s.status));
+}
+function vCalendario() {
+  const c = S.cal, fer = feriasCal();
+  const naData = d => fer.filter(s => s.data_inicio <= d && s.data_fim >= d);
+  let corpo = '', listaF;
+  if (c.modo === 'mes') {
+    let cells = SEMC.map(x => `<div class="small" style="font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#5B616B;padding:4px 6px">${x}</div>`).join('');
+    for (let i = 0; i < new Date(c.ano, c.mes, 1).getDay(); i++) cells += '<div class="dia vz"></div>';
+    const nd = new Date(c.ano, c.mes + 1, 0).getDate();
+    for (let d = 1; d <= nd; d++) {
+      const s = c.ano + '-' + p2(c.mes + 1) + '-' + p2(d), its = naData(s), fr = feriadoEm(s);
+      cells += `<div class="dia ${its.length ? 'tem' : ''} ${s === hoje() ? 'hoje' : ''}" title="${esc(its.map(x => x.funcionario.nome).join(', '))}">
+        <div class="row small" style="justify-content:space-between;font-weight:700;color:#3A4150"><span>${d}</span>${fr ? `<span title="${esc(fr)}" style="width:8px;height:8px;border-radius:9px;background:#C2560F"></span>` : ''}</div>
+        ${its.slice(0, 3).map(x => `<span class="ch ${x.status === 'aprovada' ? 'ok' : 'pe'}">${esc(nomeCurto(x.funcionario.nome))}</span>`).join('')}${its.length > 3 ? `<span class="small muted">+${its.length - 3}</span>` : ''}</div>`;
+    }
+    corpo = `<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">${cells}</div>`;
+    const a = c.ano + '-' + p2(c.mes + 1) + '-01', b = c.ano + '-' + p2(c.mes + 1) + '-' + p2(nd);
+    listaF = fer.filter(s => s.data_inicio <= b && s.data_fim >= a);
+  } else {
+    corpo = '<div class="grid g3" style="gap:16px">' + MES.map((nome, m) => {
+      let g = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(x => `<span style="font-size:10px;font-weight:700;color:#8A9099;text-align:center">${x}</span>`).join('');
+      for (let i = 0; i < new Date(c.ano, m, 1).getDay(); i++) g += '<span></span>';
+      const nd = new Date(c.ano, m + 1, 0).getDate(), pessoas = new Set();
+      for (let d = 1; d <= nd; d++) {
+        const s = c.ano + '-' + p2(m + 1) + '-' + p2(d), its = naData(s); its.forEach(x => pessoas.add(nomeCurto(x.funcionario.nome)));
+        let cls = its.length ? (its.some(x => x.status === 'aprovada') ? 'yok' : 'ype') : '';
+        if (its.length > 1) cls += ' y2'; if (feriadoEm(s)) cls += ' yfer';
+        g += `<span class="yd ${cls}" title="${esc(its.map(x => x.funcionario.nome).join(', '))}">${d}</span>`;
+      }
+      const ps = [...pessoas];
+      return `<button data-act="abrirMes" data-v="${m}" style="text-align:left;border:1.5px solid #E3E3E3;border-radius:16px;background:#fff;padding:14px;display:flex;flex-direction:column;gap:8px;cursor:pointer;color:#0E0F12">
+        <div class="row" style="justify-content:space-between;width:100%"><b>${nome}</b><span class="small muted">${ps.length ? ps.length + (ps.length > 1 ? ' pessoas' : ' pessoa') : 'ninguém'}</span></div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;width:100%">${g}</div>
+        <span class="small" style="color:#3A4150;min-height:17px">${esc(ps.join(' · '))}</span></button>`;
+    }).join('') + '</div>';
+    listaF = fer.filter(s => s.data_inicio <= c.ano + '-12-31' && s.data_fim >= c.ano + '-01-01');
+  }
+  listaF.sort((a, b) => a.data_inicio < b.data_inicio ? -1 : 1);
+  $('#view').innerHTML = `<section class="card col">
+    <div class="row" style="justify-content:space-between">
+      <div class="row"><button class="chip" data-act="calAnt" aria-label="Anterior">‹</button><h1 style="min-width:190px;text-align:center">${c.modo === 'mes' ? MES[c.mes] + ' ' + c.ano : c.ano}</h1><button class="chip" data-act="calProx" aria-label="Próximo">›</button><button class="chip" data-act="calHoje">Hoje</button></div>
+      <div class="row" style="gap:4px;background:#EEF0F2;border-radius:999px;padding:4px"><button class="chip ${c.modo === 'mes' ? 'on' : ''}" style="border:0" data-act="calModo" data-v="mes">Mês</button><button class="chip ${c.modo === 'ano' ? 'on' : ''}" style="border:0" data-act="calModo" data-v="ano">Ano</button></div>
+    </div>
+    <div class="row small" style="gap:14px"><span class="row" style="gap:6px"><span class="ch ok">Nome</span>Aprovada</span><span class="row" style="gap:6px"><span class="ch pe">Nome</span>Aguardando aprovação</span>
+      ${c.modo === 'ano' ? '<span class="row" style="gap:6px"><span class="yd y2" style="width:20px">2</span>Mais de uma pessoa no dia</span>' : ''}
+      <span class="row" style="gap:6px"><span style="width:8px;height:8px;border-radius:9px;background:#C2560F"></span>Feriado</span>
+      <label class="row" style="gap:8px;margin:0;cursor:pointer"><input type="checkbox" data-in="calPend" ${c.pend ? 'checked' : ''} style="width:18px;height:18px">Mostrar pendentes</label></div>
+    ${corpo}
+  </section>
+  <section class="card col"><h2>${c.modo === 'mes' ? 'Férias em ' + MES[c.mes].toLowerCase() : 'Todas as férias de ' + c.ano}</h2>${tabelaFerias(listaF)}</section>`;
+}
+function tabelaFerias(lista, comEm) {
+  if (!lista.length) return '<p class="muted" style="margin:0">Ninguém neste período.</p>';
+  return `<div class="tbl"><table><thead><tr><th>Colaborador</th><th>Empresa</th><th>Início</th><th>Último dia</th><th>Dias</th><th>Retorno</th>${comEm ? '<th>Começa em</th>' : ''}<th>Situação</th></tr></thead><tbody>
+    ${lista.map(s => { const d = diffD(hoje(), s.data_inicio); return `<tr><td><b>${esc(s.funcionario.nome)}</b></td><td>${esc(s.funcionario.empresa || '')}</td><td>${fmt(s.data_inicio)}</td><td>${fmt(s.data_fim)}</td><td>${s.dias}</td><td>${fmt(addD(s.data_fim, 1))}</td>${comEm ? `<td><b>${d === 0 ? 'hoje' : d === 1 ? 'amanhã' : 'em ' + d + ' dias'}</b></td>` : ''}<td>${tagSt(s.status)}</td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+
+// =====================================================================
+// PRÓXIMAS FÉRIAS E PRAZOS
+// =====================================================================
+function vProximas() {
+  const p = S.prox, t = hoje(), st = p.pend ? ATIVOS : ['aprovada'];
+  const ate = p.dias ? addD(t, p.dias) : '9999-12-31';
+  const prox = S.sols.filter(s => st.includes(s.status) && s.data_inicio > t && s.data_inicio <= ate).sort((a, b) => a.data_inicio < b.data_inicio ? -1 : 1);
+  const agora = S.sols.filter(s => s.status === 'aprovada' && s.data_inicio <= t && s.data_fim >= t);
+  const prazos = [];
+  S.funcs.filter(f => f.ativo).forEach(f => (f.periodos || []).forEach(per => { const si = saldoInfo(per, null); if (si.disp > 0) prazos.push({ f, per, si, falta: diffD(t, per.data_limite) }); }));
+  prazos.sort((a, b) => a.falta - b.falta);
+  const em30 = S.sols.filter(s => st.includes(s.status) && s.data_inicio > t && s.data_inicio <= addD(t, 30)).length;
+  $('#view').innerHTML = `<div class="grid g3">
+    <div class="card"><div class="small muted" style="font-weight:600">De férias hoje</div><div class="kpi">${agora.length}</div></div>
+    <div class="card"><div class="small muted" style="font-weight:600">Entram de férias nos próximos 30 dias</div><div class="kpi">${em30}</div></div>
+    <div class="card" style="box-shadow:inset 0 0 0 2px #E8A3A3,0 12px 32px rgba(20,22,27,.08)"><div class="small" style="color:#A11D1D;font-weight:700">Prazo de gozo vencendo em até 90 dias</div><div class="kpi">${prazos.filter(x => x.falta <= 90).length}</div></div>
+  </div>
+  <section class="card col"><div class="row" style="justify-content:space-between"><h1>Próximos a entrar de férias</h1>
+    <div class="row">${[[30, '30 dias'], [60, '60 dias'], [90, '90 dias'], [0, 'Todas']].map(([v, l]) => `<button class="chip ${p.dias === v ? 'on' : ''}" data-act="proxDias" data-v="${v}">${l}</button>`).join('')}
+    <label class="row" style="gap:8px;margin:0;cursor:pointer"><input type="checkbox" data-in="proxPend" ${p.pend ? 'checked' : ''} style="width:18px;height:18px">Incluir pendentes</label></div></div>
+    ${tabelaFerias(prox, true)}</section>
+  <div class="row" style="align-items:flex-start;gap:20px">
+    <section class="card col" style="flex:1 1 320px;min-width:0"><h2>De férias hoje · ${fmt(t)}</h2>
+      ${agora.length ? agora.map(s => `<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid #EEF0F2"><div class="col" style="gap:2px"><b>${esc(s.funcionario.nome)}</b><span class="small muted">${fmtC(s.data_inicio)} a ${fmt(s.data_fim)}</span></div><b class="small">volta em ${fmtC(addD(s.data_fim, 1))}</b></div>`).join('') : '<p class="muted" style="margin:0">Ninguém de férias hoje.</p>'}</section>
+    <section class="card col" style="flex:999 1 520px;min-width:0"><h2>Prazo limite de gozo</h2><p class="small muted" style="margin:0">Quem ainda tem dias para agendar, do prazo mais próximo para o mais distante.</p>
+      ${prazos.length ? `<div class="tbl"><table><thead><tr><th>Colaborador</th><th>Período</th><th>Prazo limite</th><th>Saldo</th><th>Situação</th></tr></thead><tbody>
+      ${prazos.map(x => `<tr><td><b>${esc(x.f.nome)}</b></td><td>${esc(x.per.periodo)}</td><td>${fmt(x.per.data_limite)}</td><td>${x.si.disp} dias</td><td><span class="tag ${x.falta < 0 ? 't-no' : x.falta <= 90 ? 't-no' : 't-rv'}">${x.falta < 0 ? 'Vencido há ' + (-x.falta) + ' dias' : 'Faltam ' + x.falta + ' dias'}</span></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="muted" style="margin:0">Todos os saldos estão agendados.</p>'}</section>
+  </div>`;
+}
+
+// =====================================================================
+// FUNCIONÁRIOS (cadastro e períodos aquisitivos)
+// =====================================================================
+function vFuncionarios() {
+  const pode = nivF() >= 4, f = S.funcSel ? funcPorId(S.funcSel) : null;
+  const vinculados = new Set(S.funcs.filter(x => x.usuario_id && (!f || x.id !== f.id)).map(x => x.usuario_id));
+  const optsUser = '<option value="">— sem login vinculado —</option>' + S.usuarios.filter(u => !vinculados.has(u.id)).map(u => `<option value="${u.id}" ${f && f.usuario_id === u.id ? 'selected' : ''}>${esc(u.nome)} · ${esc(u.email)}</option>`).join('');
+  $('#view').innerHTML = (pode ? `<section class="card col"><div class="row" style="justify-content:space-between"><h1>${f ? 'Editar funcionário' : 'Cadastrar funcionário'}</h1>${f ? '<button class="chip" data-act="novoFunc">+ Novo funcionário</button>' : ''}</div>
+    <div class="grid g4">
+      <div><label for="ffCpf">CPF</label><input id="ffCpf" class="in" data-in="cpfMask" value="${esc(f ? fmtCpf(f.cpf) : '')}" inputmode="numeric"></div>
+      <div style="grid-column:span 3"><label for="ffNome">Nome completo</label><input id="ffNome" class="in" value="${esc(f ? f.nome : '')}"></div>
+      <div style="grid-column:span 2"><label for="ffEmp">Empresa</label><select id="ffEmp" class="in"><option value=""></option>${EMPRESAS.map(e => `<option ${f && f.empresa === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
+      <div style="grid-column:span 2"><label for="ffSet">Setor</label><input id="ffSet" class="in" value="${esc(f ? f.setor || '' : '')}"></div>
+      <div style="grid-column:span 3"><label for="ffUser">Login do sistema (para a pessoa pedir as próprias férias)</label><select id="ffUser" class="in">${optsUser}</select></div>
+      <div><label>&nbsp;</label><label class="row" style="gap:8px;margin:0;height:44px;cursor:pointer"><input type="checkbox" id="ffAtivo" ${!f || f.ativo ? 'checked' : ''} style="width:18px;height:18px">Ativo</label></div>
+    </div>
+    <div class="row"><button class="btn pri" data-act="salvarFunc">Salvar funcionário</button><span id="ffMsg" class="msg"></span></div>
+    ${f ? `<div class="box col"><b>Períodos aquisitivos de ${esc(f.nome)}</b>
+      ${(f.periodos || []).length ? `<div class="tbl"><table><thead><tr><th>Período</th><th>Dias de direito</th><th>Data limite de gozo</th><th>Saldo</th><th></th></tr></thead><tbody>
+        ${f.periodos.sort((a, b) => a.periodo < b.periodo ? -1 : 1).map(p => `<tr><td>${esc(p.periodo)}</td><td>${p.dias_direito}</td><td>${fmt(p.data_limite)}</td><td>${saldoInfo(p, null).disp} dias</td><td><button class="chip" data-act="editPer" data-id="${p.id}">Editar</button></td></tr>`).join('')}</tbody></table></div>` : '<span class="small muted">Nenhum período cadastrado.</span>'}
+      <div class="grid g4" style="align-items:end">
+        <div><label for="fpPer">Período aquisitivo</label><input id="fpPer" class="in" placeholder="2025/2026"></div>
+        <div><label for="fpDias">Dias de direito</label><input id="fpDias" class="in" type="number" min="1" max="30" value="30"></div>
+        <div><label for="fpLim">Data limite de gozo</label><input id="fpLim" class="in" type="date"></div>
+        <div><button class="btn" data-act="salvarPer" style="width:100%" id="fpBtn">+ Adicionar período</button></div>
+      </div>
+      <span class="small muted">O colaborador só consegue agendar férias que terminem até a data limite. Os dias de direito ficam em 30, salvo redução por faltas (art. 130 da CLT).</span>
+      <span id="fpMsg" class="msg"></span></div>` : '<span class="small muted">Depois de salvar, você cadastra os períodos aquisitivos e a data limite de gozo.</span>'}
+  </section>` : '')
+  + `<section class="card col"><div class="row" style="justify-content:space-between"><h2>Funcionários cadastrados</h2><input class="in" style="max-width:300px" placeholder="Buscar por nome ou CPF" data-in="buscaFunc" aria-label="Buscar funcionário"></div><div id="fTab"></div></section>`;
+  tabelaFunc('');
+}
+function tabelaFunc(q) {
+  q = (q || '').toLowerCase(); const qd = soDig(q);
+  const lst = S.funcs.filter(f => !q || f.nome.toLowerCase().includes(q) || (qd && (f.cpf || '').includes(qd)));
+  const uNome = id => (S.usuarios.find(u => u.id === id) || {}).email || '';
+  $('#fTab').innerHTML = lst.length ? `<div class="tbl"><table><thead><tr><th>Nome</th><th>Empresa</th><th>Setor</th><th>Login</th><th>Prazo mais próximo</th><th>Saldo</th><th>Situação</th><th></th></tr></thead><tbody>
+    ${lst.map(f => { const ps = (f.periodos || []).filter(p => saldoInfo(p, null).disp > 0).sort((a, b) => a.data_limite < b.data_limite ? -1 : 1); const p = ps[0];
+      return `<tr><td><b>${esc(f.nome)}</b></td><td>${esc(f.empresa || '')}</td><td>${esc(f.setor || '')}</td><td class="small">${esc(uNome(f.usuario_id)) || '<span class="muted">sem login</span>'}</td><td>${p ? fmt(p.data_limite) : '—'}</td><td>${p ? saldoInfo(p, null).disp + ' dias' : '—'}</td><td>${f.ativo ? '<span class="tag t-ok">Ativo</span>' : '<span class="tag t-rv">Inativo</span>'}</td><td>${nivF() >= 4 ? `<button class="chip" data-act="editFunc" data-id="${f.id}">Editar</button>` : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>` : '<p class="muted" style="margin:0">Nenhum funcionário encontrado.</p>';
+}
+
+// =====================================================================
+// PAINEL DE PROCESSOS
+// =====================================================================
+function demandas() {
+  let l = S.sols.slice();
+  if (perm('painel').nivel < 2) l = l.filter(s => S.meuFunc && s.funcionario_id === S.meuFunc.id);
+  return l;
+}
+function infoDemanda(s) {
+  const parada = diffD(ds(new Date(s.atualizado_em)), hoje());
+  const ate = diffD(hoje(), s.data_inicio);
+  const atrasada = PENDENTES.includes(s.status) && (parada > 3 || ate <= 7);
+  const comVoce = minhaVez(s) || (s.status === 'revisao' && S.meuFunc && s.funcionario_id === S.meuFunc.id);
+  const com = s.status === 'aguardando_1' ? '1ª aprovação (RH)' : s.status === 'aguardando_final' ? 'Aprovação final' : s.status === 'revisao' ? 'Colaborador · ' + nomeCurto(s.funcionario.nome) : '—';
+  const etapa = s.status === 'aguardando_1' ? [1, 2] : s.status === 'aguardando_final' ? [2, 2] : s.status === 'revisao' ? [0, 2] : [2, 2];
+  return { parada, atrasada, comVoce, com, etapa };
+}
+function vProcessos() {
+  const all = demandas(), pend = all.filter(s => PENDENTES.includes(s.status));
+  const sete = addD(hoje(), -7);
+  const concl = all.filter(s => ['aprovada', 'recusada'].includes(s.status) && s.historico.some(h => ['aprovada_final', 'recusada'].includes(h.acao) && h.criado_em.slice(0, 10) >= sete));
+  const f = S.procFiltro || 'todas';
+  const lista = (f === 'concluidas' ? concl : pend.filter(s => f === 'vez' ? infoDemanda(s).comVoce : f === 'atrasadas' ? infoDemanda(s).atrasada : true))
+    .sort((a, b) => a.data_inicio < b.data_inicio ? -1 : 1);
+  const sel = S.procSel && S.sols.find(s => s.id === S.procSel);
+  $('#view').innerHTML = `<div class="grid g4">
+    <div class="card"><div class="small muted" style="font-weight:600">Em andamento</div><div class="kpi">${pend.length}</div></div>
+    <div class="card" style="box-shadow:inset 0 0 0 2px #F5B98A,0 12px 32px rgba(20,22,27,.08)"><div class="small" style="font-weight:700;color:#8A410C">Aguardando você</div><div class="kpi">${pend.filter(s => infoDemanda(s).comVoce).length}</div></div>
+    <div class="card" style="box-shadow:inset 0 0 0 2px #E8A3A3,0 12px 32px rgba(20,22,27,.08)"><div class="small" style="font-weight:700;color:#A11D1D">Atrasadas</div><div class="kpi">${pend.filter(s => infoDemanda(s).atrasada).length}</div></div>
+    <div class="card"><div class="small muted" style="font-weight:600">Concluídas nos últimos 7 dias</div><div class="kpi">${concl.length}</div></div>
+  </div>
+  <section class="card col"><div class="row" style="justify-content:space-between"><h1>${f === 'concluidas' ? 'Demandas concluídas' : 'Demandas em andamento'}</h1>
+    <div class="row">${[['todas', 'Todas'], ['vez', 'Aguardando mim'], ['atrasadas', 'Atrasadas'], ['concluidas', 'Concluídas']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="procFiltro" data-v="${k}">${l}</button>`).join('')}</div></div>
+    ${lista.length ? `<div class="tbl"><table><thead><tr><th>Demanda</th><th>Caminho</th><th>Está com</th><th>Etapa</th><th>Parada há</th><th>Início das férias</th><th>Situação</th></tr></thead><tbody>
+    ${lista.map(s => { const i = infoDemanda(s); return `<tr style="cursor:pointer;${S.procSel === s.id ? 'background:#FFF9F4' : ''}" data-act="procSel" data-id="${s.id}">
+      <td><b>Férias · ${esc(s.funcionario.nome)}</b><div class="small muted">${s.tipo === 'alteracao' ? 'alteração · ' : ''}aberta em ${fmtC(s.criado_em.slice(0, 10))}</div></td>
+      <td class="small">RH → Diretoria</td><td>${i.comVoce ? '<b>Você</b>' : esc(i.com)}</td>
+      <td><div class="bar"><span style="width:${i.etapa[0] / i.etapa[1] * 100}%"></span></div><span class="small muted">${s.status === 'revisao' ? 'devolvida' : i.etapa[0] + ' de ' + i.etapa[1]}</span></td>
+      <td>${PENDENTES.includes(s.status) ? (i.parada === 0 ? 'hoje' : i.parada + ' dia' + (i.parada > 1 ? 's' : '')) : '—'}</td><td>${fmt(s.data_inicio)}</td>
+      <td>${PENDENTES.includes(s.status) ? (i.comVoce ? '<span class="tag t-pe">Aguardando você</span>' : i.atrasada ? '<span class="tag t-no">Atrasada</span>' : '<span class="tag t-ok">No prazo</span>') : tagSt(s.status)}</td></tr>`; }).join('')}
+    </tbody></table></div>` : '<p class="muted" style="margin:0">Nenhuma demanda neste filtro.</p>'}
+    <span class="small muted">Atrasada: parada há mais de 3 dias ou faltando 7 dias ou menos para o início das férias. Novos módulos (compras, reembolsos, admissões…) vão aparecer aqui conforme forem criados.</span>
+  </section>
+  ${sel ? `<section class="card col"><span class="small muted">Linha do tempo da demanda selecionada</span><h2>Férias · ${esc(sel.funcionario.nome)} · ${fmtC(sel.data_inicio)} a ${fmt(sel.data_fim)}</h2>
+    <ol style="list-style:none;margin:0;padding:0" class="col">${sel.historico.map((h, k) => `<li class="row" style="gap:12px;align-items:flex-start;flex-wrap:nowrap"><span style="flex:0 0 26px;height:26px;border-radius:99px;background:#2E8B57;color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center">✓</span><div class="col" style="gap:2px"><b class="small">${esc(ACAO[h.acao] || h.acao)}</b><span class="small muted">${esc(h.autor_nome)} · ${fmtDH(h.criado_em)}${h.detalhe ? ' · ' + esc(h.detalhe) : ''}${h.mensagem ? ' · “' + esc(h.mensagem) + '”' : ''}</span></div></li>`).join('')}
+    ${PENDENTES.includes(sel.status) ? `<li class="row" style="gap:12px;align-items:flex-start;flex-wrap:nowrap"><span style="flex:0 0 26px;height:26px;border-radius:99px;background:${infoDemanda(sel).atrasada ? '#A11D1D' : '#F58532'};color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center">…</span><div class="col" style="gap:2px"><b class="small">Agora com: ${esc(infoDemanda(sel).com)}</b><span class="small muted">desde ${fmtDH(sel.atualizado_em)}</span></div></li>` : ''}</ol>
+    ${nivF() >= 2 && podeDecidir(sel) ? '<div><button class="chip on" data-go="aprovacoes">Abrir em Aprovações</button></div>' : ''}</section>` : ''}`;
+}
+
+// =====================================================================
+// USUÁRIOS E PERMISSÕES
+// =====================================================================
+const permDe = (uid, r) => S.perms.find(p => p.usuario_id === uid && p.recurso === r) || { nivel: 0, abas: [] };
+function draftDe(uid) {
+  const f = permDe(uid, 'ferias');
+  return { painel: permDe(uid, 'painel').nivel, ferias: f.nivel, abas: (f.abas && f.abas.length ? f.abas : ABAS_NIVEL[f.nivel]).slice(), cfg: permDe(uid, 'config').nivel };
+}
+function vUsuarios() {
+  if (!S.userSel && S.usuarios.length) S.userSel = S.usuarios[0].id;
+  const u = S.usuarios.find(x => x.id === S.userSel);
+  if (u && (!S.userDraft || S.userDraft.uid !== u.id)) S.userDraft = { uid: u.id, ...draftDe(u.id) };
+  const d = S.userDraft;
+  const segs = (labels, cur, act) => labels.map((l, v) => `<button class="seg ${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`).join('');
+  $('#view').innerHTML = `<div class="row" style="justify-content:space-between"><p style="margin:0;flex:1 1 420px" class="muted">Cadastre quem usa o sistema e escolha, em cada subitem, o que a pessoa pode fazer. O que ela não tem permissão nem aparece no menu dela.</p>
+    <button class="btn pri" data-act="toggleNovoUser">${S.novoUser ? 'Fechar' : '+ Novo usuário'}</button></div>
+  ${S.novoUser ? `<section class="card col"><h2>Novo usuário</h2>
+    <div class="grid g4">
+      <div style="grid-column:span 2"><label for="nuNome">Nome completo</label><input id="nuNome" class="in"></div>
+      <div style="grid-column:span 2"><label for="nuEmail">Login (e-mail)</label><input id="nuEmail" class="in" type="email" placeholder="nome@grupoanjosdapaz.com.br"></div>
+      <div><label for="nuArea">Área</label><select id="nuArea" class="in">${AREAS.map(a => `<option>${a}</option>`).join('')}</select></div>
+      <div><label for="nuPerfil">Perfil inicial</label><select id="nuPerfil" class="in">${Object.keys(PERFIS).map(p => `<option>${p}</option>`).join('')}</select></div>
+      <div><label for="nuEmp">Empresa</label><select id="nuEmp" class="in">${EMPRESAS.map(e => `<option>${e}</option>`).join('')}</select></div>
+      <div><label for="nuSet">Setor</label><input id="nuSet" class="in"></div>
+    </div>
+    <label class="row" style="gap:8px;margin:0;cursor:pointer"><input type="checkbox" id="nuFunc" checked style="width:18px;height:18px">Criar também o cadastro de funcionário (para pedir férias)</label>
+    <span class="small muted">O sistema gera uma senha provisória, que aparece uma única vez para você repassar. A pessoa troca a senha no primeiro acesso.</span>
+    <div class="row"><button class="btn pri" data-act="criarUser">Criar usuário</button><span id="nuMsg" class="msg"></span></div></section>` : ''}
+  <div class="row" style="align-items:flex-start;gap:20px">
+    <section class="card col" style="flex:1 1 300px;min-width:0;padding:18px">
+      <div class="row" style="justify-content:space-between"><h2>Usuários</h2><span class="small muted">${S.usuarios.length} cadastrados</span></div>
+      <div class="col" style="gap:6px">${S.usuarios.map(x => `<button class="urow ${x.id === S.userSel ? 'on' : ''}" data-act="selUser" data-id="${x.id}">
+        <span class="col" style="gap:2px;min-width:0"><b class="small">${esc(x.nome)}</b><span class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(x.area || x.email)}</span></span>
+        <span class="tag ${!x.ativo ? 't-rv' : x.trocar_senha ? 't-pe' : 't-ok'}">${!x.ativo ? 'Desativado' : x.trocar_senha ? '1º acesso pendente' : 'Ativo'}</span></button>`).join('')}</div>
+      <div id="uMenu" style="background:#0E0F12;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:4px"></div>
+    </section>
+    ${u ? `<section class="card col" style="flex:999 1 540px;min-width:0">
+      <div class="row" style="justify-content:space-between;align-items:flex-start"><div class="col" style="gap:4px"><h1>${esc(u.nome)}</h1><span class="small muted">${esc(u.email)} · ${esc(u.area || '')} · último acesso ${u.ultimo_acesso ? fmtDH(u.ultimo_acesso) : '—'}</span></div>
+        <div class="row" style="gap:8px"><button class="chip" data-act="resetSenha">Redefinir senha</button><button class="chip" data-act="situacaoUser">${u.ativo ? 'Desativar' : 'Reativar'}</button></div></div>
+      <div class="row small"><b style="color:#3A4150">Aplicar perfil pronto:</b>${Object.keys(PERFIS).map(p => `<button class="chip" data-act="aplicarPerfil" data-v="${p}">${p}</button>`).join('')}</div>
+      <div style="border:1.5px solid #E3E3E3;border-radius:16px;padding:14px 18px" class="col"><b>Painel de processos</b><div class="row" style="gap:4px">${segs(NIV_PAINEL, d.painel, 'dPainel')}</div></div>
+      <div style="border:1.5px solid #E3E3E3;border-radius:16px;overflow:hidden"><div style="background:#F6F7F8;padding:10px 18px;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#3A4150">RH / Departamento Pessoal</div>
+        <div class="col" style="padding:14px 18px;gap:10px"><div class="row" style="justify-content:space-between"><b>Gestão de Férias</b><div class="row" style="gap:4px">${segs(NIV_FERIAS, d.ferias, 'dFerias')}</div></div>
+        ${d.ferias > 0 ? `<div class="row small" style="gap:6px"><span class="muted">Abas que aparecem:</span>${ABAS.map(a => `<button class="ab ${d.abas.includes(a) ? 'on' : ''}" data-act="dAba" data-v="${a}" ${a !== 'minhas' && d.ferias < 2 ? 'disabled title="Precisa de nível Aprovar ou acima"' : ''}>${d.abas.includes(a) ? '✓' : '+'} ${ABA_L[a]}</button>`).join('')}</div>` : ''}</div></div>
+      <div style="border:1.5px dashed #D5D8DD;border-radius:16px;padding:14px 18px" class="small muted">As outras áreas (Administrativo, Financeiro, Contabilidade, Documentos, Comercial, Marketing, Escalas e Planejamento, Operacional e Diretoria) aparecem aqui conforme cada subitem for criado. Até lá, ficam invisíveis para todos.</div>
+      <div style="border:1.5px solid #E3E3E3;border-radius:16px;padding:14px 18px" class="row"><div class="col" style="gap:2px;flex:1 1 260px"><b>Configurações · Usuários e permissões</b><span class="small muted">quem pode criar usuários e mudar permissões</span></div><div class="row" style="gap:4px">${segs(NIV_CFG, d.cfg, 'dCfg')}</div></div>
+      <div class="row"><button class="btn pri" data-act="salvarPerms">Salvar permissões</button><span id="upMsg" class="msg small muted">Toda alteração fica registrada com data e quem alterou.</span></div>
+    </section>` : ''}
+  </div>`;
+  previewMenu();
+}
+function previewMenu() {
+  const el = $('#uMenu'), d = S.userDraft, u = S.usuarios.find(x => x.id === S.userSel); if (!el || !d || !u) { if (el) el.style.display = 'none'; return; }
+  const it = [];
+  if (d.painel > 0) it.push(['#fff', 700, 0, d.painel === 1 ? 'Minhas demandas' : 'Painel de processos']);
+  const abas = d.ferias > 0 ? ABAS.filter(a => d.abas.includes(a) && (a === 'minhas' || d.ferias >= 2)) : [];
+  if (abas.length) { it.push(['#fff', 700, 0, 'RH / Departamento Pessoal'], ['#fff', 600, 14, 'Gestão de Férias']); abas.forEach(a => it.push(['#C9CDD4', 400, 28, ABA_L[a]])); }
+  if (d.cfg > 0) it.push(['#fff', 700, 0, 'Usuários e permissões']);
+  el.innerHTML = `<span style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#FFB27A;padding-bottom:6px">Menu que ${esc(u.nome.split(' ')[0])} vai ver</span>`
+    + (it.length ? it.map(([c, w, p, t]) => `<span style="color:${c};font-weight:${w};padding-left:${p}px;font-size:13px;min-height:26px;display:flex;align-items:center">${esc(t)}</span>`).join('') : '<span class="small" style="color:#8A9099">Nenhum item. Esta pessoa não consegue usar o sistema.</span>');
+}
+async function chamarAdmin(body) {
+  const { data, error } = await sb.functions.invoke('admin-usuarios', { body });
+  if (error) { let m = error.message; try { const j = await error.context.json(); m = j.erro || m; } catch (e) { } throw new Error(m); }
+  if (data && data.erro) throw new Error(data.erro);
+  return data;
+}
+function mostrarSenha(nome, email, senha) {
+  modal(`<h2>Senha provisória de ${esc(nome)}</h2>
+    <p class="small muted" style="margin:0">Repasse para a pessoa agora. Esta senha não aparece de novo. No primeiro acesso, ela vai criar a própria senha.</p>
+    <div class="box col" style="gap:6px"><span class="small">Login: <b>${esc(email)}</b></span><span>Senha provisória: <b style="font-size:22px;letter-spacing:2px;font-family:ui-monospace,monospace" id="senhaTxt">${esc(senha)}</b></span></div>
+    <div class="row"><button class="btn" data-act="copiarSenha">Copiar</button><button class="btn pri" data-act="fecharModal">Já repassei</button></div>`);
+}
+async function salvarPermsDe(uid, d) {
+  const abas = d.ferias > 0 ? d.abas.filter(a => a === 'minhas' || d.ferias >= 2) : [];
+  const r = await Promise.all([
+    sb.rpc('admin_salvar_permissao', { p_usuario: uid, p_recurso: 'painel', p_nivel: d.painel, p_abas: [] }),
+    sb.rpc('admin_salvar_permissao', { p_usuario: uid, p_recurso: 'ferias', p_nivel: d.ferias, p_abas: abas }),
+    sb.rpc('admin_salvar_permissao', { p_usuario: uid, p_recurso: 'config', p_nivel: d.cfg, p_abas: [] })]);
+  const e = r.find(x => x.error); if (e) throw e.error;
+}
+
+// =====================================================================
+// NOTIFICAÇÕES
+// =====================================================================
+let _primeira = true;
+function iniciarNotificacoes() { carregarNotif(); clearInterval(S.timer); S.timer = setInterval(carregarNotif, 30000); statusAvisos(); }
+function statusAvisos() {
+  const el = $('#notifStatus'); if (!el) return;
+  if (!('Notification' in window)) { el.textContent = 'Este navegador não mostra avisos na área de trabalho.'; return; }
+  if (Notification.permission === 'granted') el.innerHTML = '<span style="display:inline-block;width:8px;height:8px;border-radius:9px;background:#3BB273;margin-right:8px"></span>Avisos na área de trabalho ativados';
+  else if (Notification.permission === 'denied') el.textContent = 'Avisos bloqueados neste navegador. Libere nas configurações do site.';
+  else el.innerHTML = '<button class="chip" style="width:100%" data-act="ativarAvisos">Ativar avisos na área de trabalho</button>';
+}
+async function carregarNotif() {
+  const { data, error } = await sb.from('notificacoes').select('*').eq('lida', false).order('criado_em', { ascending: false }).limit(50);
+  if (error) { if (/JWT|expired/i.test(error.message)) return sair(); return; }
+  const novas = data.filter(n => !S.vistos.has(n.id));
+  data.forEach(n => S.vistos.add(n.id)); S.notifs = data;
+  const b = $('#bell'); if (b) { const old = b.querySelector('.n'); if (old) old.remove(); if (data.length) b.insertAdjacentHTML('beforeend', `<span class="n">${data.length}</span>`); }
+  if (S.dropOpen) desenharDrop();
+  if (novas.length) {
+    if (_primeira) toast('Você tem ' + data.length + (data.length > 1 ? ' avisos' : ' aviso'), 'Clique no sino para ver.');
+    else {
+      novas.slice(0, 3).forEach(n => {
+        toast(n.titulo, n.corpo);
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try { const nt = new Notification(n.titulo, { body: n.corpo || '', icon: 'logo-anjos-da-paz.svg', tag: 'n' + n.id }); nt.onclick = () => { window.focus(); abrirNotif(n.id); }; } catch (e) { }
+        }
+      });
+      await carregarTudo();
+      if (['aprovacoes', 'processos', 'calendario', 'proximas'].includes(S.view)) render(); else $('#menu').innerHTML = menuHTML();
+    }
+  }
+  _primeira = false;
+  document.title = (data.length ? '(' + data.length + ') ' : '') + (TITULOS[S.view] || ['', ''])[1] + ' · Sistema de gestão';
+}
+function desenharDrop() {
+  $('#drop').innerHTML = `<div class="drop col" style="gap:4px"><div class="row" style="justify-content:space-between;padding:4px 8px"><b>Avisos</b>${S.notifs.length ? '<button class="chip" data-act="lerTodas">Marcar todos como lidos</button>' : ''}</div>
+    ${S.notifs.length ? S.notifs.map(n => `<button class="ntf nova" data-act="abrirNotif" data-id="${n.id}"><b class="small">${esc(n.titulo)}</b><div class="small muted">${esc(n.corpo || '')}</div><div class="small muted">${fmtDH(n.criado_em)}</div></button>`).join('') : '<p class="small muted" style="padding:8px;margin:0">Nenhum aviso novo.</p>'}</div>`;
+}
+async function abrirNotif(id) {
+  const n = S.notifs.find(x => x.id == id); await sb.from('notificacoes').update({ lida: true }).eq('id', id);
+  S.dropOpen = false; $('#drop').innerHTML = ''; await carregarNotif();
+  if (n && n.link && viewsPermitidas().includes(n.link)) irPara(n.link);
+}
+
+// =====================================================================
+// AÇÕES (cliques) E CAMPOS (digitação)
+// =====================================================================
+const ACT = {
+  sair: () => sair(),
+  sino: () => { S.dropOpen = !S.dropOpen; if (S.dropOpen) desenharDrop(); else $('#drop').innerHTML = ''; },
+  abrirNotif: el => abrirNotif(el.dataset.id),
+  lerTodas: async () => { await sb.from('notificacoes').update({ lida: true }).eq('lida', false); S.dropOpen = false; $('#drop').innerHTML = ''; carregarNotif(); },
+  ativarAvisos: async () => { try { await Notification.requestPermission(); } catch (e) { } statusAvisos(); if (Notification.permission === 'granted') new Notification('Avisos ativados', { body: 'Você vai ver aqui as novas solicitações enquanto o sistema estiver aberto.' }); },
+  fecharModal: () => fecharModal(),
+  copiarSenha: () => { navigator.clipboard && navigator.clipboard.writeText($('#senhaTxt').textContent); toast('Copiado', 'Senha copiada.'); },
+  // minhas férias
+  atalho: el => { S.form.dias = el.dataset.v; $('#fDias').value = S.form.dias; atualizarForm(); },
+  enviarFerias: () => enviarFerias(),
+  altDatas: el => { const s = S.sols.find(x => x.id === el.dataset.id); S.form = { modo: 'alterar', alvo: s.id, periodo: s.periodo_id, ini: s.data_inicio, dias: String(s.dias), obs: '' }; vMinhas(); window.scrollTo(0, 0); },
+  pedirAlt: el => { const s = S.sols.find(x => x.id === el.dataset.id); S.form = { modo: 'pedir_alt', alvo: s.id, periodo: s.periodo_id, ini: s.data_inicio, dias: String(s.dias), obs: '' }; vMinhas(); window.scrollTo(0, 0); },
+  desistirAlt: () => { S.form = novoForm(); vMinhas(); },
+  cancelarSol: async el => { if (!confirmar('Cancelar esta solicitação de férias?')) return; const { error } = await sb.rpc('ferias_cancelar', { p_id: el.dataset.id }); if (error) return toast('Não foi possível cancelar', errMsg(error)); toast('Cancelada', 'A solicitação foi cancelada.'); await carregarTudo(); render(); },
+  // aprovações
+  filtroAprov: el => { S.aprovFiltro = el.dataset.v; vAprovacoes(); },
+  decidir: el => decidir(el.dataset.id, el.dataset.a),
+  toggleSim: el => { const id = el.dataset.id, s = S.sols.find(x => x.id === id); S.aprovAberto[id] = S.aprovAberto[id] ? null : { ini: s.data_inicio, dias: String(s.dias) }; el.textContent = S.aprovAberto[id] ? 'Fechar calendário' : 'Conferir no calendário e sugerir datas'; renderSim(id); },
+  simVoltar: el => { const s = S.sols.find(x => x.id === el.dataset.id); S.aprovAberto[s.id] = { ini: s.data_inicio, dias: String(s.dias) }; renderSim(s.id); },
+  simPick: el => { S.aprovAberto[el.dataset.id].ini = el.dataset.v; renderSim(el.dataset.id); },
+  simUsar: el => { const id = el.dataset.id, st = S.aprovAberto[id], n = parseInt(st.dias, 10), fim = addD(st.ini, n - 1); const t = $('#msg-' + id); if (t) { t.value = 'Sugestão: início em ' + fmtC(st.ini) + ', ' + n + ' dias (até ' + fmtC(fim) + ', retorno em ' + fmtC(addD(fim, 1)) + '), para não coincidir com outra pessoa. Pode alterar as datas e reenviar?'; t.focus(); } },
+  cancelarRH: async el => { const mot = window.prompt('Motivo do cancelamento (o colaborador vai receber esta mensagem):'); if (!mot || !mot.trim()) return; const { error } = await sb.rpc('ferias_cancelar_rh', { p_id: el.dataset.id, p_motivo: mot.trim() }); if (error) return toast('Não foi possível cancelar', errMsg(error)); toast('Cancelada', 'Férias canceladas.'); await carregarTudo(); render(); },
+  // calendário
+  calModo: el => { S.cal.modo = el.dataset.v; vCalendario(); },
+  calAnt: () => { const c = S.cal; if (c.modo === 'ano') c.ano--; else if (c.mes === 0) { c.mes = 11; c.ano--; } else c.mes--; vCalendario(); },
+  calProx: () => { const c = S.cal; if (c.modo === 'ano') c.ano++; else if (c.mes === 11) { c.mes = 0; c.ano++; } else c.mes++; vCalendario(); },
+  calHoje: () => { const d = new Date(); S.cal.ano = d.getFullYear(); S.cal.mes = d.getMonth(); vCalendario(); },
+  abrirMes: el => { S.cal.modo = 'mes'; S.cal.mes = +el.dataset.v; vCalendario(); },
+  proxDias: el => { S.prox.dias = +el.dataset.v; vProximas(); },
+  // funcionários
+  novoFunc: () => { S.funcSel = null; vFuncionarios(); },
+  editFunc: el => { S.funcSel = el.dataset.id; vFuncionarios(); window.scrollTo(0, 0); },
+  salvarFunc: async () => {
+    const m = $('#ffMsg'); m.className = 'msg'; m.textContent = 'Salvando...';
+    const { data, error } = await sb.rpc('ferias_salvar_funcionario', { p_id: S.funcSel, p_cpf: soDig($('#ffCpf').value) || null, p_nome: $('#ffNome').value, p_empresa: $('#ffEmp').value, p_setor: $('#ffSet').value, p_usuario: $('#ffUser').value || null, p_ativo: $('#ffAtivo').checked });
+    if (error) { m.className = 'msg erro'; m.textContent = errMsg(error); return; }
+    S.funcSel = data; await carregarTudo(); vFuncionarios(); toast('Salvo', 'Funcionário salvo.');
+  },
+  editPer: el => { const f = funcPorId(S.funcSel), p = f.periodos.find(x => x.id === el.dataset.id); $('#fpPer').value = p.periodo; $('#fpDias').value = p.dias_direito; $('#fpLim').value = p.data_limite; S.perSel = p.id; $('#fpBtn').textContent = 'Salvar período'; },
+  salvarPer: async () => {
+    const m = $('#fpMsg'); m.className = 'msg'; m.textContent = 'Salvando...';
+    const { error } = await sb.rpc('ferias_salvar_periodo', { p_id: S.perSel || null, p_funcionario: S.funcSel, p_periodo: $('#fpPer').value, p_dias: parseInt($('#fpDias').value, 10) || 30, p_limite: $('#fpLim').value || null });
+    if (error) { m.className = 'msg erro'; m.textContent = errMsg(error); return; }
+    S.perSel = null; await carregarTudo(); vFuncionarios(); toast('Salvo', 'Período aquisitivo salvo.');
+  },
+  // painel
+  procFiltro: el => { S.procFiltro = el.dataset.v; vProcessos(); },
+  procSel: el => { S.procSel = el.dataset.id; vProcessos(); },
+  // usuários
+  toggleNovoUser: () => { S.novoUser = !S.novoUser; vUsuarios(); },
+  selUser: el => { S.userSel = el.dataset.id; S.userDraft = null; vUsuarios(); },
+  dPainel: el => { S.userDraft.painel = +el.dataset.v; vUsuarios(); },
+  dFerias: el => { S.userDraft.ferias = +el.dataset.v; S.userDraft.abas = ABAS_NIVEL[+el.dataset.v].slice(); vUsuarios(); },
+  dCfg: el => { S.userDraft.cfg = +el.dataset.v; vUsuarios(); },
+  dAba: el => { const a = el.dataset.v, d = S.userDraft; d.abas = d.abas.includes(a) ? d.abas.filter(x => x !== a) : d.abas.concat(a); vUsuarios(); },
+  aplicarPerfil: el => { const p = PERFIS[el.dataset.v]; Object.assign(S.userDraft, p, { abas: ABAS_NIVEL[p.ferias].slice() }); vUsuarios(); },
+  salvarPerms: async () => {
+    const m = $('#upMsg'); m.className = 'msg'; m.textContent = 'Salvando...';
+    try { await salvarPermsDe(S.userSel, S.userDraft); } catch (e) { m.className = 'msg erro'; m.textContent = errMsg(e); return; }
+    await carregarTudo(); S.userDraft = null;
+    if (S.userSel === S.me.id) { const { data } = await sb.rpc('meu_perfil'); if (data) S.me = data; }
+    render(); toast('Salvo', 'Permissões atualizadas.');
+  },
+  criarUser: async () => {
+    const m = $('#nuMsg'), nome = $('#nuNome').value.trim(), email = $('#nuEmail').value.trim(), area = $('#nuArea').value, perfil = PERFIS[$('#nuPerfil').value];
+    if (!nome || !email) { m.className = 'msg erro'; m.textContent = 'Informe nome e e-mail.'; return; }
+    m.className = 'msg'; m.textContent = 'Criando...';
+    try {
+      const r = await chamarAdmin({ acao: 'criar', nome, email, area });
+      await salvarPermsDe(r.id, { ...perfil, abas: ABAS_NIVEL[perfil.ferias].slice() });
+      if ($('#nuFunc').checked) {
+        const fr = await sb.rpc('ferias_salvar_funcionario', { p_id: null, p_cpf: null, p_nome: nome, p_empresa: $('#nuEmp').value, p_setor: $('#nuSet').value, p_usuario: r.id, p_ativo: true });
+        if (fr.error) toast('Usuário criado, mas o cadastro de funcionário falhou', errMsg(fr.error));
+      }
+      S.novoUser = false; S.userSel = r.id; S.userDraft = null; await carregarTudo(); render();
+      mostrarSenha(nome.toUpperCase(), email, r.senha);
+    } catch (e) { m.className = 'msg erro'; m.textContent = errMsg(e); }
+  },
+  resetSenha: async () => {
+    const u = S.usuarios.find(x => x.id === S.userSel); if (!confirmar('Gerar uma nova senha provisória para ' + u.nome + '?')) return;
+    try { const r = await chamarAdmin({ acao: 'redefinir_senha', usuario_id: u.id }); await carregarTudo(); render(); mostrarSenha(u.nome, u.email, r.senha); } catch (e) { toast('Não foi possível', errMsg(e)); }
+  },
+  situacaoUser: async () => {
+    const u = S.usuarios.find(x => x.id === S.userSel); if (!confirmar((u.ativo ? 'Desativar' : 'Reativar') + ' o acesso de ' + u.nome + '?')) return;
+    try { await chamarAdmin({ acao: 'situacao', usuario_id: u.id, ativo: !u.ativo }); await carregarTudo(); render(); toast('Feito', u.ativo ? 'Acesso desativado.' : 'Acesso reativado.'); } catch (e) { toast('Não foi possível', errMsg(e)); }
+  }
+};
+const INP = {
+  fPer: el => { S.form.periodo = el.value; atualizarForm(); },
+  fIni: el => { S.form.ini = el.value; atualizarForm(); },
+  fDias: el => { S.form.dias = el.value; atualizarForm(); },
+  fObs: el => { S.form.obs = el.value; const r = regras(periodosAbertos().find(p => p.id === S.form.periodo), S.meuFunc.id, S.form.ini, S.form.dias, S.form.alvo); $('#fEnviar').disabled = !r.ok || (S.form.modo !== 'nova' && !el.value.trim()); },
+  simIni: el => { S.aprovAberto[el.dataset.id].ini = el.value; renderSimKeep(el); },
+  simDias: el => { S.aprovAberto[el.dataset.id].dias = el.value; renderSimKeep(el); },
+  calPend: el => { S.cal.pend = el.checked; vCalendario(); },
+  proxPend: el => { S.prox.pend = el.checked; vProximas(); },
+  buscaFunc: el => tabelaFunc(el.value),
+  cpfMask: el => { el.value = fmtCpf(el.value); }
+};
+// re-desenha o simulador sem perder o cursor do campo que está sendo digitado
+function renderSimKeep(el) { const id = el.id; renderSim(el.dataset.id); const n = document.getElementById(id); if (n) { n.focus(); try { const v = n.value; n.value = ''; n.value = v; } catch (e) { } } }
+
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]'); if (go) { e.preventDefault(); irPara(go.dataset.go); return; }
+  const a = e.target.closest('[data-act]'); if (a && !a.disabled && ACT[a.dataset.act]) { e.preventDefault(); ACT[a.dataset.act](a, e); return; }
+  if (S.dropOpen && !e.target.closest('#drop') && !e.target.closest('#bell')) { S.dropOpen = false; $('#drop').innerHTML = ''; }
+});
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => {
+  const a = e.target.closest('[data-in]'); if (!a || !INP[a.dataset.in]) return;
+  if (ev === 'change' && a.type !== 'checkbox' && a.tagName !== 'SELECT') return;
+  if (ev === 'input' && (a.type === 'checkbox' || a.tagName === 'SELECT')) return;
+  INP[a.dataset.in](a, e);
+}));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').style.display === 'flex') fecharModal(); });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (S.me && h !== S.view) irPara(h); });
+sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && S.me) { S.me = null; clearInterval(S.timer); telaLogin(); } });
+iniciar();
+
+</script>
+</body>
+</html>
