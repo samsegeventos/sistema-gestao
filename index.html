@@ -98,7 +98,7 @@ main{max-width:1200px;width:100%;margin:0 auto;padding:24px 28px 60px;display:fl
 // =====================================================================
 // CONFIGURAÇÃO
 // =====================================================================
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 const SUPABASE_URL = 'https://tvwyjayicivgtnopfbhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_HoxJqv1SAkCSY90md5um4Q_o6CE28Bt'; // chave pública (pode ficar no código)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -225,6 +225,7 @@ function telaLogin(msg) {
       <div id="lMsg" class="msg erro">${esc(msg || '')}</div>
     </form>
     <p class="muted small" style="margin:0">Esqueceu a senha? Fale com a administradora do sistema para redefinir.</p>
+    <span class="small muted">Versão ${APP_VERSION}</span>
   </div></div>`;
   $('#fLogin').onsubmit = async e => {
     e.preventDefault(); const m = $('#lMsg'); m.className = 'msg'; m.textContent = 'Entrando...';
@@ -242,23 +243,30 @@ function telaTrocarSenha() {
       <div><label for="s2">Repita a nova senha</label><input id="s2" class="in" type="password" autocomplete="new-password" minlength="8" required></div>
       <button class="btn pri" type="submit">Salvar senha</button>
       <div id="sMsg" class="msg"></div>
-    </form></div></div>`;
+    </form>
+    <button class="chip" data-act="sair" type="button">Sair e entrar com outra senha</button></div></div>`;
   $('#fSenha').onsubmit = async e => {
     e.preventDefault(); const m = $('#sMsg'); const a = $('#s1').value, b = $('#s2').value;
     if (a.length < 8) { m.className = 'msg erro'; m.textContent = 'A senha precisa ter pelo menos 8 caracteres.'; return; }
     if (a !== b) { m.className = 'msg erro'; m.textContent = 'As senhas não são iguais.'; return; }
     m.className = 'msg'; m.textContent = 'Salvando...';
     const { error } = await sb.auth.updateUser({ password: a });
-    if (error) { m.className = 'msg erro'; m.textContent = /same|different/i.test(error.message) ? 'A nova senha precisa ser diferente da provisória.' : error.message; return; }
+    if (error) {
+      if (/session/i.test(error.message) || error.status === 403) return sair('Sua sessão expirou (a senha provisória pode ter sido trocada). Entre de novo com a senha provisória mais recente.');
+      m.className = 'msg erro'; m.textContent = /same|different/i.test(error.message) ? 'A nova senha precisa ser diferente da provisória.' : /weak|short|length/i.test(error.message) ? 'Senha muito fraca. Use pelo menos 8 caracteres, misturando letras e números.' : error.message; return;
+    }
     await sb.rpc('marcar_senha_trocada'); S.me.trocar_senha = false; montarSistema();
   };
 }
 
-async function sair() { await sb.auth.signOut(); S.me = null; clearInterval(S.timer); telaLogin(); }
+async function sair(msg) { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { } S.me = null; clearInterval(S.timer); telaLogin(msg); }
 
 async function iniciar() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return telaLogin();
+  // confere no servidor se a sessão ainda vale (ex.: senha redefinida pela administradora)
+  const { error: eSess } = await sb.auth.getUser();
+  if (eSess) { await sb.auth.signOut({ scope: 'local' }); return telaLogin('Sua sessão expirou. Entre novamente com a sua senha (ou a senha provisória mais recente).'); }
   const { data, error } = await sb.rpc('meu_perfil');
   if (error) { await sb.auth.signOut(); return telaLogin(errMsg(error)); }
   S.me = data;
@@ -294,7 +302,10 @@ function montarSistema() {
       <span style="font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#C9CDD4">Sistema de gestão</span>
     </div>
     <nav class="nav" id="menu" aria-label="Menu principal" style="display:flex;flex-direction:column;gap:2px"></nav>
-    <div style="margin-top:auto;border-top:1px solid #262A31;padding:14px 6px 0;font-size:12px;color:#8A9099" id="notifStatus"></div>
+    <div style="margin-top:auto;border-top:1px solid #262A31;padding:14px 6px 0;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:12px;color:#8A9099" id="notifStatus"></div>
+      <div style="font-size:12px;color:#C9CDD4">Versão <b style="color:#fff">${APP_VERSION}</b></div>
+    </div>
   </aside>
   <div class="content">
     <header class="top"><div class="top-in">
