@@ -98,7 +98,7 @@ main{max-width:1200px;width:100%;margin:0 auto;padding:24px 28px 60px;display:fl
 // =====================================================================
 // CONFIGURAÇÃO
 // =====================================================================
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 const SUPABASE_URL = 'https://tvwyjayicivgtnopfbhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_HoxJqv1SAkCSY90md5um4Q_o6CE28Bt'; // chave pública (pode ficar no código)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -167,7 +167,7 @@ const STATUS = {
 const ACAO = {
   enviada: 'Solicitação enviada', datas_alteradas: 'Datas alteradas', alteracao_pedida: 'Pedido de alteração enviado',
   aprovada_1: 'Aprovada na 1ª etapa', aprovada_final: 'Aprovação final', revisao: 'Revisão solicitada', recusada: 'Recusada',
-  cancelada: 'Cancelada pelo colaborador', cancelada_rh: 'Cancelada pelo RH', substituida: 'Substituída pela alteração aprovada'
+  cancelada: 'Cancelada pelo colaborador', cancelada_rh: 'Cancelada pelo RH', substituida: 'Substituída pela alteração aprovada', reaberta: 'Pedido reaberto'
 };
 const ATIVOS = ['aguardando_1', 'aguardando_final', 'aprovada', 'revisao'];
 const PENDENTES = ['aguardando_1', 'aguardando_final', 'revisao'];
@@ -379,18 +379,21 @@ function podeDecidir(s) {
 // =====================================================================
 // REGRAS DE FÉRIAS (espelho das regras do banco, para mostrar na hora)
 // =====================================================================
-function saldoInfo(per, ignorar) {
+const diasAbono = per => Math.floor(per.dias_direito / 3);
+function saldoInfo(per, ignorar, abonoNovo) {
   const subst = substituidasPendentes(ignorar);
   const cont = S.sols.filter(s => s.periodo_id === per.id && ATIVOS.includes(s.status) && s.id !== ignorar && !subst.has(s.id));
   const usados = cont.reduce((a, s) => a + s.dias, 0);
-  return { dir: per.dias_direito, usados, disp: per.dias_direito - usados, n: cont.length, has14: cont.some(s => s.dias >= 14), cont };
+  const abonoAtivo = cont.some(s => s.abono);
+  const dirEf = per.dias_direito - ((abonoAtivo || abonoNovo) ? diasAbono(per) : 0);
+  return { dir: per.dias_direito, dirEf, abonoAtivo, usados, disp: dirEf - usados, n: cont.length, has14: cont.some(s => s.dias >= 14), cont };
 }
-function regras(per, funcId, ini, dias, ignorar) {
+function regras(per, funcId, ini, dias, ignorar, abono) {
   const n = parseInt(dias, 10) || 0;
   const okData = /^\d{4}-\d{2}-\d{2}$/.test(ini || '');
   const fim = okData && n > 0 ? addD(ini, n - 1) : '';
-  const si = saldoInfo(per, ignorar);
-  const cnt = si.n + 1, tot = si.usados + n, sobra = per.dias_direito - tot, has14 = si.has14 || n >= 14;
+  const si = saldoInfo(per, ignorar, abono);
+  const cnt = si.n + 1, tot = si.usados + n, sobra = si.dirEf - tot, has14 = si.has14 || n >= 14;
   const subst = substituidasPendentes(ignorar);
   const sobrepoe = okData && n > 0 && S.sols.some(s => s.funcionario_id === funcId && ATIVOS.includes(s.status) && s.id !== ignorar && !subst.has(s.id) && s.data_inicio <= fim && s.data_fim >= ini);
   const it = [];
@@ -406,6 +409,7 @@ function regras(per, funcId, ini, dias, ignorar) {
   const ok14 = has14 || sobra >= 14;
   it.push({ ok: ok14, t: has14 ? 'Existe um período com 14 dias ou mais' : (ok14 ? 'Ainda sobra saldo para um período de 14 dias ou mais' : 'Um dos períodos precisa ter no mínimo 14 dias: com essa quantidade não sobraria saldo para isso') });
   it.push({ ok: cnt <= 3, t: 'Este será o ' + cnt + 'º de no máximo 3 períodos' });
+  if (abono) it.push({ ok: !saldoInfo(per, ignorar).abonoAtivo, t: saldoInfo(per, ignorar).abonoAtivo ? 'O abono já foi pedido em outro pedido deste período aquisitivo' : 'Abono pecuniário: ' + diasAbono(per) + ' dias vendidos, ' + si.dirEf + ' dias de férias no total' });
   it.push({ ok: !sobrepoe, t: sobrepoe ? 'Você já tem férias pedidas ou aprovadas nessas datas' : 'Sem sobreposição com outras férias suas' });
   return { itens: it, ok: it.every(x => x.ok), fim, ret: fim ? addD(fim, 1) : '', n };
 }
@@ -454,6 +458,8 @@ const histHTML = h => !h || !h.length ? '' : `<div class="col" style="gap:6px"><
   ${h.map(x => `<div class="small" style="line-height:1.5"><span class="muted">${fmtDH(x.criado_em)}</span> · <b>${esc(ACAO[x.acao] || x.acao)}</b> por ${esc(x.autor_nome)}${x.detalhe ? ' · ' + esc(x.detalhe) : ''}${x.mensagem ? ' — “' + esc(x.mensagem) + '”' : ''}</div>`).join('')}</div>`;
 const tagSt = st => `<span class="tag ${STATUS[st].c}">${STATUS[st].l}</span>`;
 const nomeCurto = n => String(n || '').split(' ').slice(0, 2).join(' ');
+const abTag = s => s.abono ? ` <span class="tag t-bl">+ ${s.periodo ? Math.floor(s.periodo.dias_direito / 3) : 10} dias de abono</span>` : '';
+const normNome = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
 // =====================================================================
 // MINHAS FÉRIAS (colaborador)
@@ -480,6 +486,7 @@ function vMinhas() {
         <div><label for="fDias">Quantidade de dias</label><input id="fDias" type="number" min="5" max="30" class="in" data-in="fDias"></div>
       </div>
       <div class="row small"><span class="muted">Atalhos:</span>${[5, 10, 14, 15, 20, 30].map(n => `<button class="chip" data-act="atalho" data-v="${n}">${n} dias</button>`).join('')}</div>
+      <div id="fAbonoBox"></div>
       <div id="fResumo"></div><div id="fCal"></div><div id="fAvisos"></div>
       <div class="box col" style="gap:8px"><span class="small" style="font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#3A4150">Regras conferidas</span><div id="fRegras" class="col" style="gap:6px"></div></div>
       <div id="fConf"></div>
@@ -511,7 +518,13 @@ let _confT = null, _confSeq = 0;
 function atualizarForm() {
   const f = S.form, per = periodosAbertos().find(p => p.id === f.periodo);
   if (!per) return;
-  const r = regras(per, S.meuFunc.id, f.ini, f.dias, f.alvo);
+  const base = saldoInfo(per, f.alvo);
+  if (base.abonoAtivo && f.abono) f.abono = false;
+  $('#fAbonoBox').innerHTML = base.abonoAtivo
+    ? `<div class="box small">Abono pecuniário: já foi pedido em outro pedido deste período aquisitivo (${diasAbono(per)} dias vendidos).</div>`
+    : `<label class="box row" style="gap:10px;margin:0;cursor:pointer;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" id="fAbono" data-in="fAbono" ${f.abono ? 'checked' : ''} style="width:18px;height:18px;margin-top:2px">
+       <span><b>Vender ${diasAbono(per)} dias de férias (abono pecuniário)</b><br><span class="small muted">Você tira ${per.dias_direito - diasAbono(per)} dias de férias e recebe ${diasAbono(per)} dias em dinheiro. Só pode ser pedido uma vez por período aquisitivo e precisa ser solicitado até 15 dias antes do fim do período aquisitivo (art. 143 da CLT).</span></span></label>`;
+  const r = regras(per, S.meuFunc.id, f.ini, f.dias, f.alvo, f.abono);
   $('#fResumo').innerHTML = resumoDatas(f.ini, r.fim);
   $('#fCal').innerHTML = miniCal(f.ini, r.fim);
   $('#fRegras').innerHTML = r.itens.map(x => `<div class="row small" style="gap:8px;align-items:flex-start;flex-wrap:nowrap"><b style="color:${x.ok ? '#17673A' : '#A11D1D'}">${x.ok ? '✓' : '✗'}</b><span>${esc(x.t)}</span></div>`).join('');
@@ -520,7 +533,7 @@ function atualizarForm() {
   const alt = f.modo !== 'nova';
   $('#fEnviar').disabled = !r.ok || (alt && !(f.obs || '').trim());
   document.querySelectorAll('[data-act="atalho"]').forEach(b => b.classList.toggle('on', +b.dataset.v === r.n));
-  saldoCard(per, f.alvo);
+  saldoCard(per, f.alvo, f.abono);
   // conflitos com colegas
   clearTimeout(_confT); const seq = ++_confSeq; const cf = $('#fConf');
   if (!r.fim) { cf.innerHTML = ''; return; }
@@ -534,11 +547,12 @@ function atualizarForm() {
       : '<div class="msg ok">✓ Nenhum colega com férias nesse período.</div>';
   }, 350);
 }
-function saldoCard(per, ignorar) {
-  const si = saldoInfo(per, ignorar); const pct = Math.min(100, Math.round(si.usados / si.dir * 100));
+function saldoCard(per, ignorar, abonoNovo) {
+  const si = saldoInfo(per, ignorar, abonoNovo); const pct = Math.min(100, Math.round(si.usados / Math.max(1, si.dirEf) * 100));
   const falta = diffD(hoje(), per.data_limite);
   $('#mSaldo').innerHTML = `<span class="small" style="font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#B4500E">Período aquisitivo ${esc(per.periodo)}</span>
-    <div class="row" style="gap:8px;align-items:baseline"><span style="font-size:44px;font-weight:800;letter-spacing:-1.5px">${si.disp}</span><span class="muted">de ${si.dir} dias ainda para agendar</span></div>
+    <div class="row" style="gap:8px;align-items:baseline"><span style="font-size:44px;font-weight:800;letter-spacing:-1.5px">${si.disp}</span><span class="muted">de ${si.dirEf} dias ainda para agendar</span></div>
+    ${si.dirEf < si.dir ? `<span class="small tag t-bl" style="align-self:flex-start">+ ${si.dir - si.dirEf} dias vendidos (abono)</span>` : ''}
     <div style="height:10px;background:#EEF0F2;border-radius:999px;overflow:hidden"><div style="width:${pct}%;height:100%;background:#F58532"></div></div>
     <div class="row small muted" style="justify-content:space-between"><span>${si.usados} dias agendados</span><span>${si.n} de 3 períodos usados</span></div>
     <div style="border-top:1px solid #EEF0F2;padding-top:12px"><div class="small muted">Prazo limite para tirar as férias</div><div style="font-size:20px;font-weight:800">${fmt(per.data_limite)}</div>
@@ -555,7 +569,7 @@ function listaMinhas() {
     if (s.status === 'aprovada' && !temAltPend(s.id) && s.data_inicio > hoje()) acoes.push(`<button class="chip" data-act="pedirAlt" data-id="${s.id}">Pedir alteração</button>`);
     return `<div class="col" style="gap:6px;padding-bottom:12px;border-bottom:1px solid #EEF0F2">
       <div class="row" style="justify-content:space-between"><b>${fmtC(s.data_inicio)} a ${fmt(s.data_fim)}</b>${tagSt(s.status)}</div>
-      <span class="small muted">${s.dias} dias · período ${esc(s.periodo ? s.periodo.periodo : '')}${s.tipo === 'alteracao' ? ' · pedido de alteração' : ''}${temAltPend(s.id) ? ' · alteração em andamento' : ''}</span>
+      <span class="small muted">${s.dias} dias${s.abono ? ' + abono' : ''} · período ${esc(s.periodo ? s.periodo.periodo : '')}${s.tipo === 'alteracao' ? ' · pedido de alteração' : ''}${temAltPend(s.id) ? ' · alteração em andamento' : ''}</span>
       ${ult && ult.mensagem && ['revisao', 'recusada', 'cancelada_rh'].includes(ult.acao) ? `<div class="aviso small"><b>${esc(ult.autor_nome)}:</b> ${esc(ult.mensagem)}</div>` : ''}
       ${acoes.length ? '<div class="row" style="gap:6px">' + acoes.join('') + '</div>' : ''}
     </div>`;
@@ -563,14 +577,14 @@ function listaMinhas() {
 }
 async function enviarFerias() {
   const f = S.form, per = periodosAbertos().find(p => p.id === f.periodo), m = $('#fMsg');
-  const r = regras(per, S.meuFunc.id, f.ini, f.dias, f.alvo);
+  const r = regras(per, S.meuFunc.id, f.ini, f.dias, f.alvo, f.abono);
   if (!r.ok) return;
   const obs = (f.obs || '').trim();
   $('#fEnviar').disabled = true; m.className = 'msg'; m.textContent = 'Enviando...';
   let res;
-  if (f.modo === 'nova') res = await sb.rpc('ferias_solicitar', { p_periodo: per.id, p_inicio: f.ini, p_fim: r.fim, p_obs: obs || null });
-  else if (f.modo === 'alterar') res = await sb.rpc('ferias_alterar', { p_id: f.alvo, p_inicio: f.ini, p_fim: r.fim, p_motivo: obs });
-  else res = await sb.rpc('ferias_pedir_alteracao', { p_id: f.alvo, p_inicio: f.ini, p_fim: r.fim, p_motivo: obs });
+  if (f.modo === 'nova') res = await sb.rpc('ferias_solicitar', { p_periodo: per.id, p_inicio: f.ini, p_fim: r.fim, p_obs: obs || null, p_abono: !!f.abono });
+  else if (f.modo === 'alterar') res = await sb.rpc('ferias_alterar', { p_id: f.alvo, p_inicio: f.ini, p_fim: r.fim, p_motivo: obs, p_abono: !!f.abono });
+  else res = await sb.rpc('ferias_pedir_alteracao', { p_id: f.alvo, p_inicio: f.ini, p_fim: r.fim, p_motivo: obs, p_abono: !!f.abono });
   if (res.error) { m.className = 'msg erro'; m.textContent = errMsg(res.error); $('#fEnviar').disabled = false; return; }
   toast(f.modo === 'nova' ? 'Solicitação enviada' : 'Alteração enviada', 'Você recebe um aviso quando for aprovada.');
   await carregarTudo(); S.form = novoForm(); render();
@@ -607,7 +621,7 @@ function cardAprov(s) {
       ${tagSt(s.status)}
     </div>
     ${antigo ? `<div class="aviso small"><b>Pedido de alteração.</b> Substitui as férias aprovadas de ${fmt(antigo.data_inicio)} a ${fmt(antigo.data_fim)}, que continuam valendo até esta aprovação.</div>` : ''}
-    <div class="grid g4">${box('Início', fmt(s.data_inicio))}${box('Último dia', fmt(s.data_fim))}${box('Dias', s.dias)}${box('Saldo após', si ? si.disp + ' dias' : '—')}</div>
+    <div class="grid g4">${box('Início', fmt(s.data_inicio))}${box('Último dia', fmt(s.data_fim))}${box('Dias', s.dias + (s.abono ? ' + ' + Math.floor(per.dias_direito / 3) + ' abono' : ''))}${box('Saldo após', si ? si.disp + ' dias' : '—')}</div>
     ${cf.length ? `<div class="alerta row small" style="gap:10px"><b>Conflito de datas com:</b>${cf.map(o => `<span>${esc(o.funcionario.nome)} — ${fmtC(o.data_inicio)} a ${fmt(o.data_fim)}</span>${tagSt(o.status)}`).join('')}</div>` : ''}
     <div><button class="chip" data-act="toggleSim" data-id="${s.id}">${S.aprovAberto[s.id] ? 'Fechar calendário' : 'Conferir no calendário e sugerir datas'}</button></div>
     <div id="sim-${s.id}"></div>
@@ -617,6 +631,7 @@ function cardAprov(s) {
       <div class="row"><button class="btn pri" data-act="decidir" data-id="${s.id}" data-a="aprovar">Aprovar</button><button class="btn" data-act="decidir" data-id="${s.id}" data-a="revisao">Pedir revisão</button><button class="btn red" data-act="decidir" data-id="${s.id}" data-a="recusar">Recusar</button></div>
       <div class="msg" id="dmsg-${s.id}"></div>` : ''}
     ${nivF() >= 4 && s.status === 'aprovada' ? `<div><button class="chip" data-act="cancelarRH" data-id="${s.id}">Cancelar estas férias (RH)</button></div>` : ''}
+    ${nivF() >= 2 && s.status === 'recusada' ? `<div class="row"><button class="chip on" data-act="reabrir" data-id="${s.id}">Reabrir pedido</button><span class="small muted">Volta para o fluxo de aprovação. Se as datas não servirem mais, volta para o colaborador ajustar.</span></div>` : ''}
   </section>`;
 }
 function sugestoes(s, ini, n) {
@@ -730,7 +745,7 @@ function vCalendario() {
 function tabelaFerias(lista, comEm) {
   if (!lista.length) return '<p class="muted" style="margin:0">Ninguém neste período.</p>';
   return `<div class="tbl"><table><thead><tr><th>Colaborador</th><th>Empresa</th><th>Início</th><th>Último dia</th><th>Dias</th><th>Retorno</th>${comEm ? '<th>Começa em</th>' : ''}<th>Situação</th></tr></thead><tbody>
-    ${lista.map(s => { const d = diffD(hoje(), s.data_inicio); return `<tr><td><b>${esc(s.funcionario.nome)}</b></td><td>${esc(s.funcionario.empresa || '')}</td><td>${fmt(s.data_inicio)}</td><td>${fmt(s.data_fim)}</td><td>${s.dias}</td><td>${fmt(addD(s.data_fim, 1))}</td>${comEm ? `<td><b>${d === 0 ? 'hoje' : d === 1 ? 'amanhã' : 'em ' + d + ' dias'}</b></td>` : ''}<td>${tagSt(s.status)}</td></tr>`; }).join('')}
+    ${lista.map(s => { const d = diffD(hoje(), s.data_inicio); return `<tr><td><b>${esc(s.funcionario.nome)}</b></td><td>${esc(s.funcionario.empresa || '')}</td><td>${fmt(s.data_inicio)}</td><td>${fmt(s.data_fim)}</td><td>${s.dias}</td><td>${fmt(addD(s.data_fim, 1))}</td>${comEm ? `<td><b>${d === 0 ? 'hoje' : d === 1 ? 'amanhã' : 'em ' + d + ' dias'}</b></td>` : ''}<td>${tagSt(s.status)}${abTag(s)}</td></tr>`; }).join('')}
   </tbody></table></div>`;
 }
 
@@ -794,8 +809,18 @@ function vFuncionarios() {
         <div><button class="btn" data-act="salvarPer" style="width:100%" id="fpBtn">+ Adicionar período</button></div>
       </div>
       <span class="small muted">O colaborador só consegue agendar férias que terminem até a data limite. Os dias de direito ficam em 30, salvo redução por faltas (art. 130 da CLT).</span>
-      <span id="fpMsg" class="msg"></span></div>` : '<span class="small muted">Depois de salvar, você cadastra os períodos aquisitivos e a data limite de gozo.</span>'}
+      <span id="fpMsg" class="msg"></span></div>
+    <div class="box col" style="gap:10px"><b>Cadastro duplicado ou errado?</b>
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:1 1 320px"><label for="ffJuntar">Juntar com este cadastro (o outro é apagado e os períodos e pedidos dele vêm para cá)</label>
+          <select id="ffJuntar" class="in"><option value="">— escolha o cadastro que vai sumir —</option>${S.funcs.filter(x => x.id !== f.id).sort((a, b) => (normNome(b.nome) === normNome(f.nome)) - (normNome(a.nome) === normNome(f.nome)) || (a.nome < b.nome ? -1 : 1)).map(x => `<option value="${x.id}">${esc(x.nome)}${normNome(x.nome) === normNome(f.nome) ? ' (mesmo nome)' : ''} · ${esc(x.setor || 'sem setor')}${x.usuario_id ? ' · com login' : ''}</option>`).join('')}</select></div>
+        <button class="btn" data-act="juntarFunc">Juntar</button>
+      </div>
+      <div class="row"><button class="btn red" data-act="excluirFunc">Excluir este cadastro</button><span class="small muted">Só é possível excluir cadastro sem pedidos de férias. Com pedidos, use “Juntar” ou desmarque “Ativo”.</span></div>
+      <span id="fjMsg" class="msg"></span></div>` : '<span class="small muted">Depois de salvar, você cadastra os períodos aquisitivos e a data limite de gozo.</span>'}
   </section>` : '')
+  + (() => { const g = {}; S.funcs.forEach(x => (g[normNome(x.nome)] = g[normNome(x.nome)] || []).push(x)); const d = Object.values(g).filter(a => a.length > 1);
+      return d.length ? `<div class="alerta small"><b>Atenção: há cadastros com o mesmo nome:</b> ${d.map(a => esc(a[0].nome) + ' (' + a.length + ')').join(', ')}. Abra o cadastro que vai ficar (de preferência o que tem login), clique em Editar e use “Juntar com este cadastro”.</div>` : ''; })()
   + `<section class="card col"><div class="row" style="justify-content:space-between"><h2>Funcionários cadastrados</h2><input class="in" style="max-width:300px" placeholder="Buscar por nome ou CPF" data-in="buscaFunc" aria-label="Buscar funcionário"></div><div id="fTab"></div></section>`;
   tabelaFunc('');
 }
@@ -999,8 +1024,8 @@ const ACT = {
   // minhas férias
   atalho: el => { S.form.dias = el.dataset.v; $('#fDias').value = S.form.dias; atualizarForm(); },
   enviarFerias: () => enviarFerias(),
-  altDatas: el => { const s = S.sols.find(x => x.id === el.dataset.id); S.form = { modo: 'alterar', alvo: s.id, periodo: s.periodo_id, ini: s.data_inicio, dias: String(s.dias), obs: '' }; vMinhas(); window.scrollTo(0, 0); },
-  pedirAlt: el => { const s = S.sols.find(x => x.id === el.dataset.id); S.form = { modo: 'pedir_alt', alvo: s.id, periodo: s.periodo_id, ini: s.data_inicio, dias: String(s.dias), obs: '' }; vMinhas(); window.scrollTo(0, 0); },
+  altDatas: el => { const s = S.sols.find(x => x.id === el.dataset.id); S.form = { modo: 'alterar', alvo: s.id, periodo: s.periodo_id, ini: s.data_inicio, dias: String(s.dias), obs: '', abono: !!s.abono }; vMinhas(); window.scrollTo(0, 0); },
+  pedirAlt: el => { const s = S.sols.find(x => x.id === el.dataset.id); S.form = { modo: 'pedir_alt', alvo: s.id, periodo: s.periodo_id, ini: s.data_inicio, dias: String(s.dias), obs: '', abono: !!s.abono }; vMinhas(); window.scrollTo(0, 0); },
   desistirAlt: () => { S.form = novoForm(); vMinhas(); },
   cancelarSol: async el => { if (!confirmar('Cancelar esta solicitação de férias?')) return; const { error } = await sb.rpc('ferias_cancelar', { p_id: el.dataset.id }); if (error) return toast('Não foi possível cancelar', errMsg(error)); toast('Cancelada', 'A solicitação foi cancelada.'); await carregarTudo(); render(); },
   // aprovações
@@ -1010,6 +1035,14 @@ const ACT = {
   simVoltar: el => { const s = S.sols.find(x => x.id === el.dataset.id); S.aprovAberto[s.id] = { ini: s.data_inicio, dias: String(s.dias) }; renderSim(s.id); },
   simPick: el => { S.aprovAberto[el.dataset.id].ini = el.dataset.v; renderSim(el.dataset.id); },
   simUsar: el => { const id = el.dataset.id, st = S.aprovAberto[id], n = parseInt(st.dias, 10), fim = addD(st.ini, n - 1); const t = $('#msg-' + id); if (t) { t.value = 'Sugestão: início em ' + fmtC(st.ini) + ', ' + n + ' dias (até ' + fmtC(fim) + ', retorno em ' + fmtC(addD(fim, 1)) + '), para não coincidir com outra pessoa. Pode alterar as datas e reenviar?'; t.focus(); } },
+  reabrir: async el => {
+    const msg = window.prompt('Reabrir este pedido. Mensagem para o colaborador (opcional):', '');
+    if (msg === null) return;
+    const { data, error } = await sb.rpc('ferias_reabrir', { p_id: el.dataset.id, p_mensagem: msg.trim() || null });
+    if (error) return toast('Não foi possível reabrir', errMsg(error));
+    toast('Pedido reaberto', data === 'revisao' ? 'As datas precisam de ajuste: o pedido voltou para o colaborador revisar.' : 'O pedido voltou para o fluxo de aprovação.');
+    await carregarTudo(); render();
+  },
   cancelarRH: async el => { const mot = window.prompt('Motivo do cancelamento (o colaborador vai receber esta mensagem):'); if (!mot || !mot.trim()) return; const { error } = await sb.rpc('ferias_cancelar_rh', { p_id: el.dataset.id, p_motivo: mot.trim() }); if (error) return toast('Não foi possível cancelar', errMsg(error)); toast('Cancelada', 'Férias canceladas.'); await carregarTudo(); render(); },
   // calendário
   calModo: el => { S.cal.modo = el.dataset.v; vCalendario(); },
@@ -1026,6 +1059,20 @@ const ACT = {
     const { data, error } = await sb.rpc('ferias_salvar_funcionario', { p_id: S.funcSel, p_cpf: soDig($('#ffCpf').value) || null, p_nome: $('#ffNome').value, p_empresa: $('#ffEmp').value, p_setor: $('#ffSet').value, p_usuario: $('#ffUser').value || null, p_ativo: $('#ffAtivo').checked });
     if (error) { m.className = 'msg erro'; m.textContent = errMsg(error); return; }
     S.funcSel = data; await carregarTudo(); vFuncionarios(); toast('Salvo', 'Funcionário salvo.');
+  },
+  juntarFunc: async () => {
+    const rem = $('#ffJuntar').value, m = $('#fjMsg'); if (!rem) { m.className = 'msg erro'; m.textContent = 'Escolha o cadastro que vai ser juntado a este.'; return; }
+    const a = funcPorId(S.funcSel), b = funcPorId(rem);
+    if (!confirmar('Juntar "' + b.nome + '" (' + (b.setor || 'sem setor') + ') dentro de "' + a.nome + '" (' + (a.setor || 'sem setor') + ')?\n\nOs períodos e pedidos passam para este cadastro e o outro é apagado. Os dados que faltarem aqui (CPF, empresa, setor, login) são copiados do outro.')) return;
+    const { error } = await sb.rpc('ferias_unificar_funcionarios', { p_manter: S.funcSel, p_remover: rem });
+    if (error) { m.className = 'msg erro'; m.textContent = errMsg(error); return; }
+    await carregarTudo(); vFuncionarios(); toast('Cadastros juntados', 'Ficou um cadastro só. Confira CPF e setor.');
+  },
+  excluirFunc: async () => {
+    const f = funcPorId(S.funcSel); if (!confirmar('Excluir o cadastro de ' + f.nome + '? Os períodos aquisitivos dele também serão apagados.')) return;
+    const { error } = await sb.rpc('ferias_excluir_funcionario', { p_id: f.id });
+    if (error) { const m = $('#fjMsg'); m.className = 'msg erro'; m.textContent = errMsg(error); return; }
+    S.funcSel = null; await carregarTudo(); vFuncionarios(); toast('Excluído', 'Cadastro excluído.');
   },
   editPer: el => { const f = funcPorId(S.funcSel), p = f.periodos.find(x => x.id === el.dataset.id); $('#fpPer').value = p.periodo; $('#fpDias').value = p.dias_direito; $('#fpLim').value = p.data_limite; S.perSel = p.id; $('#fpBtn').textContent = 'Salvar período'; },
   salvarPer: async () => {
@@ -1060,7 +1107,11 @@ const ACT = {
       const r = await chamarAdmin({ acao: 'criar', nome, email, area });
       await salvarPermsDe(r.id, { ...perfil, abas: ABAS_NIVEL[perfil.ferias].slice() });
       if ($('#nuFunc').checked) {
-        const fr = await sb.rpc('ferias_salvar_funcionario', { p_id: null, p_cpf: null, p_nome: nome, p_empresa: $('#nuEmp').value, p_setor: $('#nuSet').value, p_usuario: r.id, p_ativo: true });
+        const ja = S.funcs.find(x => !x.usuario_id && normNome(x.nome) === normNome(nome));
+        const fr = ja
+          ? await sb.rpc('ferias_salvar_funcionario', { p_id: ja.id, p_cpf: ja.cpf, p_nome: ja.nome, p_empresa: ja.empresa || $('#nuEmp').value, p_setor: ja.setor || $('#nuSet').value, p_usuario: r.id, p_ativo: ja.ativo })
+          : await sb.rpc('ferias_salvar_funcionario', { p_id: null, p_cpf: null, p_nome: nome, p_empresa: $('#nuEmp').value, p_setor: $('#nuSet').value, p_usuario: r.id, p_ativo: true });
+        if (ja && !fr.error) toast('Cadastro de férias aproveitado', 'Já existia um funcionário com este nome: o login foi ligado a ele, sem criar outro.');
         if (fr.error) toast('Usuário criado, mas o cadastro de funcionário falhou', errMsg(fr.error));
       }
       S.novoUser = false; S.userSel = r.id; S.userDraft = null; await carregarTudo(); render();
@@ -1080,7 +1131,8 @@ const INP = {
   fPer: el => { S.form.periodo = el.value; atualizarForm(); },
   fIni: el => { S.form.ini = el.value; atualizarForm(); },
   fDias: el => { S.form.dias = el.value; atualizarForm(); },
-  fObs: el => { S.form.obs = el.value; const r = regras(periodosAbertos().find(p => p.id === S.form.periodo), S.meuFunc.id, S.form.ini, S.form.dias, S.form.alvo); $('#fEnviar').disabled = !r.ok || (S.form.modo !== 'nova' && !el.value.trim()); },
+  fAbono: el => { S.form.abono = el.checked; atualizarForm(); },
+  fObs: el => { S.form.obs = el.value; const r = regras(periodosAbertos().find(p => p.id === S.form.periodo), S.meuFunc.id, S.form.ini, S.form.dias, S.form.alvo, S.form.abono); $('#fEnviar').disabled = !r.ok || (S.form.modo !== 'nova' && !el.value.trim()); },
   simIni: el => { S.aprovAberto[el.dataset.id].ini = el.value; renderSimKeep(el); },
   simDias: el => { S.aprovAberto[el.dataset.id].dias = el.value; renderSimKeep(el); },
   calPend: el => { S.cal.pend = el.checked; vCalendario(); },
