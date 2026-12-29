@@ -98,7 +98,7 @@ main{max-width:1200px;width:100%;margin:0 auto;padding:24px 28px 60px;display:fl
 // =====================================================================
 // CONFIGURAÇÃO
 // =====================================================================
-const APP_VERSION = '1.0.8';
+const APP_VERSION = '1.0.9';
 const SUPABASE_URL = 'https://tvwyjayicivgtnopfbhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_HoxJqv1SAkCSY90md5um4Q_o6CE28Bt'; // chave pública (pode ficar no código)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -348,7 +348,7 @@ async function carregarTudo() {
   const tarefas = [];
   if (nivF() >= 1 || perm('painel').nivel >= 1) {
     tarefas.push(sb.from('ferias_solicitacoes')
-      .select('*, funcionario:ferias_funcionarios(id,nome,empresa,setor,usuario_id), periodo:ferias_periodos(id,periodo,dias_direito,data_limite,anteriores:ferias_anteriores(dias)), historico:ferias_historico(acao,autor_nome,mensagem,detalhe,criado_em)')
+      .select('*, funcionario:ferias_funcionarios(id,nome,empresa,setor,usuario_id), periodo:ferias_periodos(id,periodo,dias_direito,data_limite,ja_tirou_14,anteriores:ferias_anteriores(dias,tipo)), historico:ferias_historico(acao,autor_nome,mensagem,detalhe,criado_em)')
       .order('data_inicio').then(r => { if (r.error) throw r.error; S.sols = r.data.map(s => ({ ...s, historico: (s.historico || []).sort((a, b) => a.criado_em < b.criado_em ? -1 : 1) })); }));
     tarefas.push(sb.from('ferias_funcionarios').select('*, periodos:ferias_periodos(*, anteriores:ferias_anteriores(*))').order('nome')
       .then(r => { if (r.error) throw r.error; S.funcs = r.data; S.meuFunc = r.data.find(f => f.usuario_id === S.me.id) || null; }));
@@ -384,11 +384,12 @@ function saldoInfo(per, ignorar, abonoNovo) {
   const subst = substituidasPendentes(ignorar);
   const cont = S.sols.filter(s => s.periodo_id === per.id && ATIVOS.includes(s.status) && s.id !== ignorar && !subst.has(s.id));
   const ant = per.anteriores || []; // férias gozadas antes do sistema
-  const fora = ant.reduce((a, x) => a + x.dias, 0), nFora = ant.length;
+  const gozo = ant.filter(x => x.tipo !== 'abono');
+  const fora = ant.reduce((a, x) => a + x.dias, 0), nFora = gozo.length, abonoAnt = ant.some(x => x.tipo === 'abono');
   const usados = cont.reduce((a, s) => a + s.dias, 0) + fora;
-  const abonoAtivo = cont.some(s => s.abono);
-  const dirEf = per.dias_direito - ((abonoAtivo || abonoNovo) ? diasAbono(per) : 0);
-  return { dir: per.dias_direito, dirEf, abonoAtivo, usados, fora, disp: dirEf - usados, n: cont.length + nFora, has14: ant.some(x => x.dias >= 14) || cont.some(s => s.dias >= 14), cont };
+  const abonoPed = cont.some(s => s.abono), abonoAtivo = abonoPed || abonoAnt;
+  const dirEf = per.dias_direito - ((abonoPed || abonoNovo) ? diasAbono(per) : 0);
+  return { dir: per.dias_direito, dirEf, abonoAtivo, usados, fora, disp: dirEf - usados, n: cont.length + nFora, has14: !!per.ja_tirou_14 || gozo.some(x => x.dias >= 14) || cont.some(s => s.dias >= 14), cont };
 }
 function regras(per, funcId, ini, dias, ignorar, abono) {
   const n = parseInt(dias, 10) || 0;
@@ -582,12 +583,13 @@ function sugestoesLivres(ini, n, ocupados, per, ignorar) {
 }
 function perHist(p) {
   const ped = S.sols.filter(s => s.periodo_id === p.id && ATIVOS.includes(s.status)).map(s => ({ ini: s.data_inicio, fim: s.data_fim, dias: s.dias, tag: tagSt(s.status) + (s.abono ? ' <span class="tag t-bl">+ abono</span>' : ''), ord: s.data_inicio, sol: s.id }));
-  const ant = (p.anteriores || []).map(a => ({ ini: a.data_inicio, fim: a.data_fim, dias: a.dias, tag: `<span class="tag t-rv">Gozada antes do sistema${a.observacao ? ' · ' + esc(a.observacao) : ''}</span>`, ord: a.data_inicio || '0000', del: a.id }));
+  const ant = (p.anteriores || []).map(a => ({ ini: a.data_inicio, fim: a.data_fim, dias: a.dias, tag: `<span class="tag ${a.tipo === 'abono' ? 't-bl">Abono pecuniário' : 't-rv">Gozada antes do sistema'}${a.observacao ? ' · ' + esc(a.observacao) : ''}</span>`, ord: a.data_inicio || '0000', del: a.id, semData: a.tipo === 'abono' ? 'vendidos (sem gozo)' : 'data a informar' }));
   const lin = ant.concat(ped).sort((a, b) => a.ord < b.ord ? -1 : 1);
   const pode = podeCadastrar();
   return `<div style="border:1px solid #E3E6EA;border-radius:12px;padding:12px 14px" class="col">
     <div class="row" style="justify-content:space-between;align-items:baseline"><b>${esc(p.periodo)}</b><span class="small muted">${p.dias_direito} dias de direito · limite ${fmt(p.data_limite)} ${pode ? `<button class="chip" data-act="editPer" data-id="${p.id}">Editar</button>` : ''}</span></div>
-    ${lin.length ? `<div class="tbl"><table><thead><tr><th>Datas</th><th>Dias</th><th>Situação</th>${pode ? '<th></th>' : ''}</tr></thead><tbody>${lin.map(l => `<tr><td>${l.ini ? fmt(l.ini) + ' a ' + fmt(l.fim) : '<span class="muted">data a informar</span>'}</td><td>${l.dias}</td><td>${l.tag}</td>${pode ? `<td>${l.del ? `<button class="chip" data-act="excluirAnt" data-id="${l.del}">Excluir</button>` : (l.sol && podeApagar() ? `<button class="chip" style="color:#A11D1D" data-act="apagarSol" data-id="${l.sol}">Apagar pedido</button>` : '')}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<span class="small muted">Nenhuma férias lançada.</span>'}
+    ${lin.length ? `<div class="tbl"><table><thead><tr><th>Datas</th><th>Dias</th><th>Situação</th>${pode ? '<th></th>' : ''}</tr></thead><tbody>${lin.map(l => `<tr><td>${l.ini ? fmt(l.ini) + ' a ' + fmt(l.fim) : `<span class="muted">${l.semData || 'data a informar'}</span>`}</td><td>${l.dias}</td><td>${l.tag}</td>${pode ? `<td>${l.del ? `<button class="chip" data-act="excluirAnt" data-id="${l.del}">Excluir</button>` : (l.sol && podeApagar() ? `<button class="chip" style="color:#A11D1D" data-act="apagarSol" data-id="${l.sol}">Apagar pedido</button>` : '')}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<span class="small muted">Nenhuma férias lançada.</span>'}
+    ${p.ja_tirou_14 ? '<span class="small muted">Regra dos 14 dias considerada cumprida neste período.</span>' : ''}
     <div class="row" style="justify-content:space-between;border-top:1px solid #E3E6EA;padding-top:8px"><span>Saldo restante</span><b>${saldoInfo(p, null).disp} dias</b></div>
   </div>`;
 }
@@ -858,11 +860,12 @@ function vFuncionarios() {
     ${(f.periodos || []).length ? `<div class="box col"><b>Lançar férias anteriores</b>
       <span class="small muted">Férias já gozadas e pagas antes do sistema. Entram no histórico e descontam do saldo, sem passar por aprovação. Se não souber as datas, deixe em branco e informe só os dias.</span>
       <div class="grid g4" style="align-items:end">
+        <div><label for="faTipo">Tipo</label><select id="faTipo" class="in"><option value="gozo">Férias gozadas</option><option value="abono">Abono pecuniário (dias vendidos)</option></select></div>
         <div><label for="faPer">Período aquisitivo</label><select id="faPer" class="in">${f.periodos.map(p => `<option value="${p.id}">${esc(p.periodo)}</option>`).join('')}</select></div>
         <div><label for="faIni">Primeiro dia</label><input id="faIni" class="in" type="date"></div>
         <div><label for="faFim">Último dia</label><input id="faFim" class="in" type="date"></div>
         <div><label for="faDias">Dias (sem datas)</label><input id="faDias" class="in" type="number" min="1" max="30"></div>
-        <div style="grid-column:span 3"><label for="faObs">Observação</label><input id="faObs" class="in" value="Já pagas"></div>
+        <div style="grid-column:span 2"><label for="faObs">Observação</label><input id="faObs" class="in" value="Já pagas"></div>
         <div><button class="btn" data-act="salvarAnt" style="width:100%">+ Lançar</button></div>
       </div><span id="faMsg" class="msg"></span></div>` : ''}
     <div class="box col" style="gap:10px"><b>Cadastro duplicado ou errado?</b>
@@ -1142,7 +1145,7 @@ const ACT = {
   editPer: el => { const f = funcPorId(S.funcSel), p = f.periodos.find(x => x.id === el.dataset.id); $('#fpPer').value = p.periodo; $('#fpDias').value = p.dias_direito; $('#fpLim').value = p.data_limite; S.perSel = p.id; $('#fpBtn').textContent = 'Salvar período'; },
   salvarAnt: async () => {
     const m = $('#faMsg'); m.className = 'msg'; m.textContent = 'Salvando...';
-    const { error } = await sb.rpc('ferias_salvar_anterior', { p_periodo: $('#faPer').value, p_inicio: $('#faIni').value || null, p_fim: $('#faFim').value || null, p_dias: parseInt($('#faDias').value, 10) || null, p_obs: $('#faObs').value });
+    const { error } = await sb.rpc('ferias_salvar_anterior', { p_periodo: $('#faPer').value, p_inicio: $('#faIni').value || null, p_fim: $('#faFim').value || null, p_dias: parseInt($('#faDias').value, 10) || null, p_obs: $('#faObs').value, p_tipo: $('#faTipo').value });
     if (error) { m.className = 'msg erro'; m.textContent = errMsg(error); return; }
     await carregarTudo(); vFuncionarios(); toast('Lançado', 'Férias anteriores lançadas no histórico.');
   },
