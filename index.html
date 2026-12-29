@@ -98,7 +98,7 @@ main{max-width:1200px;width:100%;margin:0 auto;padding:24px 28px 60px;display:fl
 // =====================================================================
 // CONFIGURAÇÃO
 // =====================================================================
-const APP_VERSION = '1.0.7';
+const APP_VERSION = '1.0.8';
 const SUPABASE_URL = 'https://tvwyjayicivgtnopfbhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_HoxJqv1SAkCSY90md5um4Q_o6CE28Bt'; // chave pública (pode ficar no código)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -609,7 +609,7 @@ function listaMinhas() {
   el.innerHTML = `<h2>Minhas solicitações</h2>` + (minhas.length ? minhas.map(s => {
     const ult = s.historico[s.historico.length - 1];
     const acoes = [];
-    if (PENDENTES.includes(s.status)) { acoes.push(`<button class="chip" data-act="altDatas" data-id="${s.id}">Alterar datas</button>`); acoes.push(`<button class="chip" data-act="cancelarSol" data-id="${s.id}">Cancelar</button>`); }
+    if (s.status === 'revisao') acoes.push(`<button class="chip" data-act="altDatas" data-id="${s.id}">Alterar datas</button>`);
     if (s.status === 'aprovada' && !temAltPend(s.id) && s.data_inicio > hoje()) acoes.push(`<button class="chip" data-act="pedirAlt" data-id="${s.id}">Pedir alteração</button>`);
     return `<div class="col" style="gap:6px;padding-bottom:12px;border-bottom:1px solid #EEF0F2">
       <div class="row" style="justify-content:space-between"><b>${fmtC(s.data_inicio)} a ${fmt(s.data_fim)}</b>${tagSt(s.status)}</div>
