@@ -98,7 +98,7 @@ main{max-width:1200px;width:100%;margin:0 auto;padding:24px 28px 60px;display:fl
 // =====================================================================
 // CONFIGURAÇÃO
 // =====================================================================
-const APP_VERSION = '1.0.6';
+const APP_VERSION = '1.0.7';
 const SUPABASE_URL = 'https://tvwyjayicivgtnopfbhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_HoxJqv1SAkCSY90md5um4Q_o6CE28Bt'; // chave pública (pode ficar no código)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -581,13 +581,13 @@ function sugestoesLivres(ini, n, ocupados, per, ignorar) {
   return { titulo, r };
 }
 function perHist(p) {
-  const ped = S.sols.filter(s => s.periodo_id === p.id && ATIVOS.includes(s.status)).map(s => ({ ini: s.data_inicio, fim: s.data_fim, dias: s.dias, tag: tagSt(s.status) + (s.abono ? ' <span class="tag t-bl">+ abono</span>' : ''), ord: s.data_inicio }));
+  const ped = S.sols.filter(s => s.periodo_id === p.id && ATIVOS.includes(s.status)).map(s => ({ ini: s.data_inicio, fim: s.data_fim, dias: s.dias, tag: tagSt(s.status) + (s.abono ? ' <span class="tag t-bl">+ abono</span>' : ''), ord: s.data_inicio, sol: s.id }));
   const ant = (p.anteriores || []).map(a => ({ ini: a.data_inicio, fim: a.data_fim, dias: a.dias, tag: `<span class="tag t-rv">Gozada antes do sistema${a.observacao ? ' · ' + esc(a.observacao) : ''}</span>`, ord: a.data_inicio || '0000', del: a.id }));
   const lin = ant.concat(ped).sort((a, b) => a.ord < b.ord ? -1 : 1);
   const pode = podeCadastrar();
   return `<div style="border:1px solid #E3E6EA;border-radius:12px;padding:12px 14px" class="col">
     <div class="row" style="justify-content:space-between;align-items:baseline"><b>${esc(p.periodo)}</b><span class="small muted">${p.dias_direito} dias de direito · limite ${fmt(p.data_limite)} ${pode ? `<button class="chip" data-act="editPer" data-id="${p.id}">Editar</button>` : ''}</span></div>
-    ${lin.length ? `<div class="tbl"><table><thead><tr><th>Datas</th><th>Dias</th><th>Situação</th>${pode ? '<th></th>' : ''}</tr></thead><tbody>${lin.map(l => `<tr><td>${l.ini ? fmt(l.ini) + ' a ' + fmt(l.fim) : '<span class="muted">data a informar</span>'}</td><td>${l.dias}</td><td>${l.tag}</td>${pode ? `<td>${l.del ? `<button class="chip" data-act="excluirAnt" data-id="${l.del}">Excluir</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<span class="small muted">Nenhuma férias lançada.</span>'}
+    ${lin.length ? `<div class="tbl"><table><thead><tr><th>Datas</th><th>Dias</th><th>Situação</th>${pode ? '<th></th>' : ''}</tr></thead><tbody>${lin.map(l => `<tr><td>${l.ini ? fmt(l.ini) + ' a ' + fmt(l.fim) : '<span class="muted">data a informar</span>'}</td><td>${l.dias}</td><td>${l.tag}</td>${pode ? `<td>${l.del ? `<button class="chip" data-act="excluirAnt" data-id="${l.del}">Excluir</button>` : (l.sol && podeApagar() ? `<button class="chip" style="color:#A11D1D" data-act="apagarSol" data-id="${l.sol}">Apagar pedido</button>` : '')}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<span class="small muted">Nenhuma férias lançada.</span>'}
     <div class="row" style="justify-content:space-between;border-top:1px solid #E3E6EA;padding-top:8px"><span>Saldo restante</span><b>${saldoInfo(p, null).disp} dias</b></div>
   </div>`;
 }
@@ -675,6 +675,7 @@ function cardAprov(s) {
       <div class="row"><button class="btn pri" data-act="decidir" data-id="${s.id}" data-a="aprovar">Aprovar</button><button class="btn" data-act="decidir" data-id="${s.id}" data-a="revisao">Pedir revisão</button><button class="btn red" data-act="decidir" data-id="${s.id}" data-a="recusar">Recusar</button></div>
       <div class="msg" id="dmsg-${s.id}"></div>` : ''}
     ${nivF() >= 4 && s.status === 'aprovada' ? `<div><button class="chip" data-act="cancelarRH" data-id="${s.id}">Cancelar estas férias (RH)</button></div>` : ''}
+    ${podeApagar() ? `<div class="row"><button class="chip" style="color:#A11D1D" data-act="apagarSol" data-id="${s.id}">Apagar pedido</button><span class="small muted">Só para pedido feito errado. Some do sistema e não pode ser desfeito.</span></div>` : ''}
     ${nivF() >= 2 && s.status === 'recusada' ? `<div class="row"><button class="chip on" data-act="reabrir" data-id="${s.id}">Reabrir pedido</button><span class="small muted">Volta para o fluxo de aprovação. Se as datas não servirem mais, volta para o colaborador ajustar.</span></div>` : ''}
   </section>`;
 }
@@ -828,6 +829,7 @@ function vProximas() {
 // FUNCIONÁRIOS (cadastro e períodos aquisitivos)
 // =====================================================================
 // Pode cadastrar: nível Administrar, ou Aprovar 1ª etapa com a aba Funcionários liberada
+const podeApagar = () => perm('config').nivel >= 1 && nivF() >= 4;
 const podeCadastrar = () => nivF() >= 4 || (nivF() >= 2 && abasFerias().includes('funcionarios'));
 function vFuncionarios() {
   const pode = podeCadastrar(), f = S.funcSel ? funcPorId(S.funcSel) : null;
@@ -1096,6 +1098,15 @@ const ACT = {
     if (error) return toast('Não foi possível reabrir', errMsg(error));
     toast('Pedido reaberto', data === 'revisao' ? 'As datas precisam de ajuste: o pedido voltou para o colaborador revisar.' : 'O pedido voltou para o fluxo de aprovação.');
     await carregarTudo(); render();
+  },
+  apagarSol: async el => {
+    const s = S.sols.find(x => x.id === el.dataset.id); if (!s) return;
+    if (!confirmar('Apagar o pedido de ' + ((s.funcionario || {}).nome || '') + ' (' + fmt(s.data_inicio) + ' a ' + fmt(s.data_fim) + ')?\n\nO pedido e o histórico dele somem do sistema. Não dá para desfazer.')) return;
+    const mot = window.prompt('Motivo (opcional — o colaborador recebe um aviso de que o pedido foi apagado):', 'Pedido feito com erro');
+    if (mot === null) return;
+    const { error } = await sb.rpc('ferias_apagar_solicitacao', { p_id: s.id, p_motivo: mot });
+    if (error) return toast('Não foi possível apagar', errMsg(error));
+    toast('Apagado', 'Pedido apagado.'); await carregarTudo(); render();
   },
   cancelarRH: async el => { const mot = window.prompt('Motivo do cancelamento (o colaborador vai receber esta mensagem):'); if (!mot || !mot.trim()) return; const { error } = await sb.rpc('ferias_cancelar_rh', { p_id: el.dataset.id, p_motivo: mot.trim() }); if (error) return toast('Não foi possível cancelar', errMsg(error)); toast('Cancelada', 'Férias canceladas.'); await carregarTudo(); render(); },
   // calendário
