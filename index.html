@@ -98,7 +98,7 @@ main{max-width:1200px;width:100%;margin:0 auto;padding:24px 28px 60px;display:fl
 // =====================================================================
 // CONFIGURAÇÃO
 // =====================================================================
-const APP_VERSION = '1.0.9';
+const APP_VERSION = '1.1.0';
 const SUPABASE_URL = 'https://tvwyjayicivgtnopfbhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_HoxJqv1SAkCSY90md5um4Q_o6CE28Bt'; // chave pública (pode ficar no código)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -373,7 +373,27 @@ function minhaVez(s) {
 }
 function podeDecidir(s) {
   const n = nivF();
-  return (s.status === 'aguardando_1' && n >= 2) || (s.status === 'aguardando_final' && n >= 3);
+  return (s.status === 'aguardando_1' && n === 2) || (s.status === 'aguardando_final' && n >= 3);
+}
+// etapas de aprovação: 1ª RH (Marina) → 2ª aprovação final (Niza)
+function etapasHTML(s) {
+  const h = s.historico || [], ult = a => h.filter(x => x.acao === a).pop();
+  const a1 = ult('aprovada_1'), af = ult('aprovada_final');
+  const pulou1 = !a1 && ['aguardando_final', 'aprovada'].includes(s.status);
+  const fim = ['recusada', 'cancelada', 'substituida'].includes(s.status) || s.status === 'revisao';
+  const dt = x => x ? new Date(x.criado_em).toLocaleDateString('pt-BR') : '';
+  const passo = (n, tit, st, txt) => {
+    const cor = st === 'ok' ? '#17673A' : st === 'vez' ? '#B4500E' : '#8A93A0';
+    const ic = st === 'ok' ? '✓' : n;
+    return `<div class="row" style="gap:8px;flex:1 1 200px;align-items:flex-start;flex-wrap:nowrap"><span style="flex:none;width:24px;height:24px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;background:${cor}">${ic}</span><span class="col" style="gap:0"><b class="small" style="color:${cor}">${tit}</b><span class="small muted">${txt}</span></span></div>`;
+  };
+  const p1 = pulou1 ? passo(1, '1ª etapa · RH', 'ok', 'Não se aplica (pedido da aprovadora)')
+    : a1 ? passo(1, '1ª etapa · RH', 'ok', 'Aprovada por ' + esc(a1.autor_nome) + ' em ' + dt(a1))
+    : s.status === 'aguardando_1' ? passo(1, '1ª etapa · RH', 'vez', 'Aguardando a Marina') : passo(1, '1ª etapa · RH', '', fim ? 'Não concluída' : '—');
+  const p2 = af ? passo(2, '2ª etapa · Aprovação final', 'ok', 'Aprovada por ' + esc(af.autor_nome) + ' em ' + dt(af))
+    : s.status === 'aguardando_final' ? passo(2, '2ª etapa · Aprovação final', 'vez', 'Aguardando a Niza')
+    : passo(2, '2ª etapa · Aprovação final', '', s.status === 'aguardando_1' ? 'Só depois da 1ª etapa' : fim ? 'Não concluída' : '—');
+  return `<div class="row" style="gap:12px;background:#F6F7F8;border-radius:12px;padding:10px 12px">${p1}<span class="muted" style="align-self:center">→</span>${p2}</div>`;
 }
 
 // =====================================================================
@@ -616,6 +636,7 @@ function listaMinhas() {
     return `<div class="col" style="gap:6px;padding-bottom:12px;border-bottom:1px solid #EEF0F2">
       <div class="row" style="justify-content:space-between"><b>${fmtC(s.data_inicio)} a ${fmt(s.data_fim)}</b>${tagSt(s.status)}</div>
       <span class="small muted">${s.dias} dias${s.abono ? ' + abono' : ''} · período ${esc(s.periodo ? s.periodo.periodo : '')}${s.tipo === 'alteracao' ? ' · pedido de alteração' : ''}${temAltPend(s.id) ? ' · alteração em andamento' : ''}</span>
+      ${['aguardando_1', 'aguardando_final', 'aprovada'].includes(s.status) ? etapasHTML(s) : ''}
       ${ult && ult.mensagem && ['revisao', 'recusada', 'cancelada_rh'].includes(ult.acao) ? `<div class="aviso small"><b>${esc(ult.autor_nome)}:</b> ${esc(ult.mensagem)}</div>` : ''}
       ${acoes.length ? '<div class="row" style="gap:6px">' + acoes.join('') + '</div>' : ''}
     </div>`;
@@ -671,9 +692,10 @@ function cardAprov(s) {
     ${cf.length ? `<div class="alerta row small" style="gap:10px"><b>Conflito de datas com:</b>${cf.map(o => `<span>${esc(o.funcionario.nome)} — ${fmtC(o.data_inicio)} a ${fmt(o.data_fim)}</span>${tagSt(o.status)}`).join('')}</div>` : ''}
     <div><button class="chip" data-act="toggleSim" data-id="${s.id}">${S.aprovAberto[s.id] ? 'Fechar calendário' : 'Conferir no calendário e sugerir datas'}</button></div>
     <div id="sim-${s.id}"></div>
+    ${etapasHTML(s)}
+    ${s.status === 'aguardando_1' && nivF() >= 3 ? '<div class="aviso small">Aguardando a 1ª etapa (RH). Você poderá aprovar depois que a Marina aprovar.</div>' : ''}
     ${histHTML(s.historico)}
     ${vez ? `<div><label for="msg-${s.id}">Mensagem ao colaborador (obrigatória para revisão ou recusa)</label><textarea id="msg-${s.id}" class="in" placeholder="Ex.: Podemos começar no dia 11/01 para não coincidir com a colega?"></textarea></div>
-      ${s.status === 'aguardando_1' && nivF() >= 3 && !minhaVez(s) ? '<span class="small muted">Esta etapa normalmente é da aprovadora de RH. Se você aprovar aqui, o pedido segue para a aprovação final.</span>' : ''}
       <div class="row"><button class="btn pri" data-act="decidir" data-id="${s.id}" data-a="aprovar">Aprovar</button><button class="btn" data-act="decidir" data-id="${s.id}" data-a="revisao">Pedir revisão</button><button class="btn red" data-act="decidir" data-id="${s.id}" data-a="recusar">Recusar</button></div>
       <div class="msg" id="dmsg-${s.id}"></div>` : ''}
     ${nivF() >= 4 && s.status === 'aprovada' ? `<div><button class="chip" data-act="cancelarRH" data-id="${s.id}">Cancelar estas férias (RH)</button></div>` : ''}
