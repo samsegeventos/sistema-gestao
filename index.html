@@ -98,7 +98,7 @@ main{max-width:1200px;width:100%;margin:0 auto;padding:24px 28px 60px;display:fl
 // =====================================================================
 // CONFIGURAÇÃO
 // =====================================================================
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const SUPABASE_URL = 'https://tvwyjayicivgtnopfbhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_HoxJqv1SAkCSY90md5um4Q_o6CE28Bt'; // chave pública (pode ficar no código)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -402,8 +402,8 @@ function etapasHTML(s) {
 const diasAbono = per => Math.floor(per.dias_direito / 3);
 // Prazo que vale para agendar: a exceção liberada pela administração, se houver, ou o prazo do sistema
 const prazoVale = p => p.prazo_liberado && p.prazo_liberado > p.data_limite ? p.prazo_liberado : p.data_limite;
-// Só a administradora vê o prazo original ao lado da exceção; os demais veem um prazo único, o que vale para agendar
-const prazoVista = p => podeApagar() ? p.data_limite : prazoVale(p);
+// Todos veem o prazo do sistema; só a administradora vê também a exceção liberada
+const prazoVista = p => p.data_limite;
 const txtLiberado = p => podeApagar() && prazoVale(p) !== p.data_limite ? ' · exceção liberada até ' + fmt(prazoVale(p)) : '';
 function saldoInfo(per, ignorar, abonoNovo) {
   const subst = substituidasPendentes(ignorar);
@@ -428,7 +428,7 @@ function regras(per, funcId, ini, dias, ignorar, abono) {
   it.push({ ok: okData && n > 0, t: 'Data de início e quantidade de dias informadas' });
   it.push({ ok: n >= 5, t: n >= 5 ? 'Período com no mínimo 5 dias (' + n + ' dias)' : 'O período precisa ter no mínimo 5 dias' });
   it.push({ ok: okData && ini >= hoje(), t: 'Começa hoje ou depois' });
-  it.push({ ok: !!fim && fim <= prazoVale(per), t: 'Termina até a data limite de gozo (' + fmt(prazoVale(per)) + ')' });
+  it.push({ ok: !!fim && fim <= prazoVale(per), t: fim && fim > prazoVista(per) && prazoVale(per) !== prazoVista(per) ? (fim <= prazoVale(per) ? 'Data de término permitida' : 'A data de término passa do permitido') : 'Termina até a data limite de gozo (' + fmt(prazoVista(per)) + ')' });
   let tSaldo = 'Cabe no saldo: ' + n + ' de ' + si.disp + ' dias disponíveis', okSaldo = n <= si.disp;
   if (!okSaldo) tSaldo = 'Passa do saldo: você tem ' + si.disp + ' dias disponíveis';
   else if (sobra >= 1 && sobra <= 4) { okSaldo = false; tSaldo = 'Sobrariam ' + sobra + ' dias, menos que o mínimo de 5 para um próximo período'; }
@@ -522,14 +522,14 @@ function vMinhas() {
       <div class="row"><button class="btn pri" id="fEnviar" data-act="enviarFerias"></button><span class="small muted" id="fFluxo"></span></div>
       <div id="fMsg" class="msg"></div>
     </section>
-    <aside class="col" style="flex:1 1 320px;min-width:0;gap:20px"><section class="card col" id="mSaldo"></section><section class="card col" id="mLista"></section></aside>
+    <aside class="col" style="flex:1 1 320px;min-width:0;gap:20px"><section class="card col" id="mDias"></section><section class="card col" id="mSaldo"></section><section class="card col" id="mLista"></section></aside>
   </div>`;
-  preencherForm(); atualizarForm(); listaMinhas();
+  preencherForm(); atualizarForm(); diasQueTem(); listaMinhas();
 }
 function preencherForm() {
   const f = S.form, alt = f.modo !== 'nova';
   $('#fTit').textContent = f.modo === 'pedir_alt' ? 'Pedir alteração das férias' : f.modo === 'alterar' ? 'Alterar datas do pedido' : 'Agendar um período de férias';
-  $('#fPer').innerHTML = periodosAbertos().map(p => `<option value="${p.id}" ${p.id === f.periodo ? 'selected' : ''}>${esc(p.periodo)} · até ${fmt(prazoVale(p))}</option>`).join('');
+  $('#fPer').innerHTML = periodosAbertos().map(p => `<option value="${p.id}" ${p.id === f.periodo ? 'selected' : ''}>${esc(p.periodo)} · até ${fmt(prazoVista(p))}</option>`).join('');
   $('#fPer').disabled = alt;
   $('#fIni').value = f.ini; $('#fDias').value = f.dias; $('#fObs').value = f.obs || '';
   const alvo = f.alvo && S.sols.find(s => s.id === f.alvo);
@@ -620,14 +620,30 @@ function perHist(p) {
 }
 function saldoCard(per, ignorar, abonoNovo) {
   const si = saldoInfo(per, ignorar, abonoNovo); const pct = Math.min(100, Math.round(si.usados / Math.max(1, si.dirEf) * 100));
-  const falta = diffD(hoje(), prazoVale(per));
+  const falta = diffD(hoje(), prazoVista(per));
   $('#mSaldo').innerHTML = `<span class="small" style="font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#B4500E">Período aquisitivo ${esc(per.periodo)}</span>
     <div class="row" style="gap:8px;align-items:baseline"><span style="font-size:44px;font-weight:800;letter-spacing:-1.5px">${si.disp}</span><span class="muted">de ${si.dirEf} dias ainda para agendar</span></div>
     ${si.dirEf < si.dir ? `<span class="small tag t-bl" style="align-self:flex-start">+ ${si.dir - si.dirEf} dias vendidos (abono)</span>` : ''}
     <div style="height:10px;background:#EEF0F2;border-radius:999px;overflow:hidden"><div style="width:${pct}%;height:100%;background:#F58532"></div></div>
     <div class="row small muted" style="justify-content:space-between"><span>${si.usados} dias usados${si.fora ? ` (${si.fora} já gozados antes do sistema)` : ''}</span><span>${si.n} de 3 períodos usados</span></div>
-    <div style="border-top:1px solid #EEF0F2;padding-top:12px"><div class="small muted">Prazo limite para tirar as férias</div><div style="font-size:20px;font-weight:800">${fmt(prazoVale(per))}</div>
+    <div style="border-top:1px solid #EEF0F2;padding-top:12px"><div class="small muted">Prazo limite para tirar as férias</div><div style="font-size:20px;font-weight:800">${fmt(prazoVista(per))}</div>
     ${falta <= 90 && si.disp > 0 ? `<div class="small" style="color:#A11D1D;font-weight:700;margin-top:4px">Faltam ${falta} dias para o prazo</div>` : ''}</div>`;
+}
+// Dias que a pessoa ainda tem, em todos os períodos aquisitivos que já começaram
+function diasQueTem() {
+  const el = $('#mDias'); if (!el) return;
+  const t = hoje(), dt = m => m ? m[3] + '-' + m[2] + '-' + m[1] : '';
+  const l = periodosAbertos().map(p => ({ p, disp: saldoInfo(p, null).disp,
+    ini: dt(/^\s*(\d{2})\/(\d{2})\/(\d{4})/.exec(p.periodo || '')), fim: dt(/(\d{2})\/(\d{2})\/(\d{4})\s*$/.exec(p.periodo || '')) }))
+    .filter(x => x.disp > 0 && !(x.ini && x.ini > t));
+  const lib = l.filter(x => !(x.fim && x.fim >= t)), aq = l.filter(x => x.fim && x.fim >= t);
+  const tot = lib.reduce((a, x) => a + x.disp, 0);
+  const lin = (x, txt) => `<div class="row" style="justify-content:space-between;flex-wrap:nowrap;padding:8px 0;border-top:1px solid #EEF0F2"><div class="col" style="gap:2px"><b class="small">${esc(x.p.periodo)}</b><span class="small muted">${txt}</span></div><b style="white-space:nowrap">${x.disp} dias</b></div>`;
+  el.innerHTML = `<h2>Dias que você ainda tem</h2>
+    <div class="row" style="gap:8px;align-items:baseline"><span style="font-size:36px;font-weight:800">${tot}</span><span class="muted">${tot === 1 ? 'dia' : 'dias'} para tirar</span></div>
+    ${lib.map(x => lin(x, 'Prazo: ' + fmt(prazoVista(x.p)))).join('')}
+    ${aq.length ? `<b class="small" style="margin-top:6px">Período ainda em andamento</b>${aq.map(x => lin(x, 'Completa em ' + fmt(x.fim) + ' · não entra no total')).join('')}` : ''}
+    <span class="small muted">Os pedidos já enviados e as férias já tiradas estão descontados.</span>`;
 }
 // O funcionário vê só o último pedido que fez, até o último dia das férias; depois fica em branco. Quem aprova continua vendo tudo
 const ultimoPedido = l => l.slice().sort((a, b) => a.criado_em < b.criado_em ? 1 : -1).slice(0, 1).filter(s => s.data_fim >= hoje());
