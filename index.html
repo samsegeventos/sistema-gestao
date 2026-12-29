@@ -98,7 +98,7 @@ main{max-width:1200px;width:100%;margin:0 auto;padding:24px 28px 60px;display:fl
 // =====================================================================
 // CONFIGURAÇÃO
 // =====================================================================
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 const SUPABASE_URL = 'https://tvwyjayicivgtnopfbhj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_HoxJqv1SAkCSY90md5um4Q_o6CE28Bt'; // chave pública (pode ficar no código)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -348,7 +348,7 @@ async function carregarTudo() {
   const tarefas = [];
   if (nivF() >= 1 || perm('painel').nivel >= 1) {
     tarefas.push(sb.from('ferias_solicitacoes')
-      .select('*, funcionario:ferias_funcionarios(id,nome,empresa,setor,usuario_id), periodo:ferias_periodos(id,periodo,dias_direito,data_limite,ja_tirou_14,anteriores:ferias_anteriores(dias,tipo)), historico:ferias_historico(acao,autor_nome,mensagem,detalhe,criado_em)')
+      .select('*, funcionario:ferias_funcionarios(id,nome,empresa,setor,usuario_id), periodo:ferias_periodos(id,periodo,dias_direito,data_limite,prazo_liberado,ja_tirou_14,anteriores:ferias_anteriores(dias,tipo)), historico:ferias_historico(acao,autor_nome,mensagem,detalhe,criado_em)')
       .order('data_inicio').then(r => { if (r.error) throw r.error; S.sols = r.data.map(s => ({ ...s, historico: (s.historico || []).sort((a, b) => a.criado_em < b.criado_em ? -1 : 1) })); }));
     tarefas.push(sb.from('ferias_funcionarios').select('*, periodos:ferias_periodos(*, anteriores:ferias_anteriores(*))').order('nome')
       .then(r => { if (r.error) throw r.error; S.funcs = r.data; S.meuFunc = r.data.find(f => f.usuario_id === S.me.id) || null; }));
@@ -400,6 +400,9 @@ function etapasHTML(s) {
 // REGRAS DE FÉRIAS (espelho das regras do banco, para mostrar na hora)
 // =====================================================================
 const diasAbono = per => Math.floor(per.dias_direito / 3);
+// Prazo que vale para agendar: a exceção liberada pela administração, se houver, ou o prazo do sistema
+const prazoVale = p => p.prazo_liberado && p.prazo_liberado > p.data_limite ? p.prazo_liberado : p.data_limite;
+const txtLiberado = p => prazoVale(p) !== p.data_limite ? ' · exceção liberada até ' + fmt(prazoVale(p)) : '';
 function saldoInfo(per, ignorar, abonoNovo) {
   const subst = substituidasPendentes(ignorar);
   const cont = S.sols.filter(s => s.periodo_id === per.id && ATIVOS.includes(s.status) && s.id !== ignorar && !subst.has(s.id));
@@ -423,7 +426,7 @@ function regras(per, funcId, ini, dias, ignorar, abono) {
   it.push({ ok: okData && n > 0, t: 'Data de início e quantidade de dias informadas' });
   it.push({ ok: n >= 5, t: n >= 5 ? 'Período com no mínimo 5 dias (' + n + ' dias)' : 'O período precisa ter no mínimo 5 dias' });
   it.push({ ok: okData && ini >= hoje(), t: 'Começa hoje ou depois' });
-  it.push({ ok: !!fim && fim <= per.data_limite, t: 'Termina até a data limite de gozo (' + fmt(per.data_limite) + ')' });
+  it.push({ ok: !!fim && fim <= prazoVale(per), t: 'Termina até a data limite de gozo (' + fmt(prazoVale(per)) + ')' });
   let tSaldo = 'Cabe no saldo: ' + n + ' de ' + si.disp + ' dias disponíveis', okSaldo = n <= si.disp;
   if (!okSaldo) tSaldo = 'Passa do saldo: você tem ' + si.disp + ' dias disponíveis';
   else if (sobra >= 1 && sobra <= 4) { okSaldo = false; tSaldo = 'Sobrariam ' + sobra + ' dias, menos que o mínimo de 5 para um próximo período'; }
@@ -491,7 +494,7 @@ function periodosAbertos() {
   return ((S.meuFunc && S.meuFunc.periodos) || []).slice().sort((a, b) => a.data_limite < b.data_limite ? -1 : 1);
 }
 function novoForm() {
-  const pers = periodosAbertos().filter(p => p.data_limite >= hoje() && saldoInfo(p, null).disp > 0);
+  const pers = periodosAbertos().filter(p => prazoVale(p) >= hoje() && saldoInfo(p, null).disp > 0);
   return { modo: 'nova', alvo: null, periodo: (pers[0] || periodosAbertos()[0] || {}).id, ini: '', dias: '' };
 }
 function vMinhas() {
@@ -524,7 +527,7 @@ function vMinhas() {
 function preencherForm() {
   const f = S.form, alt = f.modo !== 'nova';
   $('#fTit').textContent = f.modo === 'pedir_alt' ? 'Pedir alteração das férias' : f.modo === 'alterar' ? 'Alterar datas do pedido' : 'Agendar um período de férias';
-  $('#fPer').innerHTML = periodosAbertos().map(p => `<option value="${p.id}" ${p.id === f.periodo ? 'selected' : ''}>${esc(p.periodo)} · até ${fmt(p.data_limite)}</option>`).join('');
+  $('#fPer').innerHTML = periodosAbertos().map(p => `<option value="${p.id}" ${p.id === f.periodo ? 'selected' : ''}>${esc(p.periodo)} · até ${fmt(prazoVale(p))}</option>`).join('');
   $('#fPer').disabled = alt;
   $('#fIni').value = f.ini; $('#fDias').value = f.dias; $('#fObs').value = f.obs || '';
   const alvo = f.alvo && S.sols.find(s => s.id === f.alvo);
@@ -588,7 +591,7 @@ function sugestoesLivres(ini, n, ocupados, per, ignorar) {
     const lst = [], nd = new Date(y, m + 1, 0).getDate();
     for (let d = 1; d <= nd; d++) {
       const a = y + '-' + p2(m + 1) + '-' + p2(d), b = addD(a, n - 1);
-      if (a < hoje() || b > per.data_limite) continue;
+      if (a < hoje() || b > prazoVale(per)) continue;
       if ([0, 5, 6].includes(pd(a).getDay())) continue;
       if ([0, 1, 2].some(k => feriadoEm(addD(a, k)))) continue;
       if (!livre(a, b)) continue;
@@ -607,7 +610,7 @@ function perHist(p) {
   const lin = ant.concat(ped).sort((a, b) => a.ord < b.ord ? -1 : 1);
   const pode = podeCadastrar();
   return `<div style="border:1px solid #E3E6EA;border-radius:12px;padding:12px 14px" class="col">
-    <div class="row" style="justify-content:space-between;align-items:baseline"><b>${esc(p.periodo)}</b><span class="small muted">${p.dias_direito} dias de direito · limite ${fmt(p.data_limite)} ${pode ? `<button class="chip" data-act="editPer" data-id="${p.id}">Editar</button>` : ''}</span></div>
+    <div class="row" style="justify-content:space-between;align-items:baseline"><b>${esc(p.periodo)}</b><span class="small muted">${p.dias_direito} dias de direito · limite ${fmt(p.data_limite)}${txtLiberado(p)} ${pode ? `<button class="chip" data-act="editPer" data-id="${p.id}">Editar</button>` : ''}</span></div>
     ${lin.length ? `<div class="tbl"><table><thead><tr><th>Datas</th><th>Dias</th><th>Situação</th>${pode ? '<th></th>' : ''}</tr></thead><tbody>${lin.map(l => `<tr><td>${l.ini ? fmt(l.ini) + ' a ' + fmt(l.fim) : `<span class="muted">${l.semData || 'data a informar'}</span>`}</td><td>${l.dias}</td><td>${l.tag}</td>${pode ? `<td>${l.del ? `<button class="chip" data-act="excluirAnt" data-id="${l.del}">Excluir</button>` : (l.sol && podeApagar() ? `<button class="chip" style="color:#A11D1D" data-act="apagarSol" data-id="${l.sol}">Apagar pedido</button>` : '')}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<span class="small muted">Nenhuma férias lançada.</span>'}
     ${p.ja_tirou_14 ? '<span class="small muted">Regra dos 14 dias considerada cumprida neste período.</span>' : ''}
     <div class="row" style="justify-content:space-between;border-top:1px solid #E3E6EA;padding-top:8px"><span>Saldo restante</span><b>${saldoInfo(p, null).disp} dias</b></div>
@@ -621,7 +624,7 @@ function saldoCard(per, ignorar, abonoNovo) {
     ${si.dirEf < si.dir ? `<span class="small tag t-bl" style="align-self:flex-start">+ ${si.dir - si.dirEf} dias vendidos (abono)</span>` : ''}
     <div style="height:10px;background:#EEF0F2;border-radius:999px;overflow:hidden"><div style="width:${pct}%;height:100%;background:#F58532"></div></div>
     <div class="row small muted" style="justify-content:space-between"><span>${si.usados} dias usados${si.fora ? ` (${si.fora} já gozados antes do sistema)` : ''}</span><span>${si.n} de 3 períodos usados</span></div>
-    <div style="border-top:1px solid #EEF0F2;padding-top:12px"><div class="small muted">Prazo limite para tirar as férias</div><div style="font-size:20px;font-weight:800">${fmt(per.data_limite)}</div>
+    <div style="border-top:1px solid #EEF0F2;padding-top:12px"><div class="small muted">Prazo limite para tirar as férias</div><div style="font-size:20px;font-weight:800">${fmt(per.data_limite)}</div>${txtLiberado(per) ? `<div class="small" style="font-weight:700;margin-top:4px">Exceção liberada até ${fmt(prazoVale(per))}</div>` : ''}
     ${falta <= 90 && si.disp > 0 ? `<div class="small" style="color:#A11D1D;font-weight:700;margin-top:4px">Faltam ${falta} dias para o prazo</div>` : ''}</div>`;
 }
 function listaMinhas() {
@@ -684,7 +687,7 @@ function cardAprov(s) {
   return `<section class="card col" style="${minhaVez(s) ? 'outline:2px solid #F58532' : ''}">
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div class="col" style="gap:4px"><h2 style="font-size:20px">${esc(fu.nome)}</h2>
-      <span class="small muted">${esc([fu.empresa, fu.setor].filter(Boolean).join(' · '))} · Período aquisitivo ${esc(per.periodo || '')} · prazo limite ${fmt(per.data_limite)}</span></div>
+      <span class="small muted">${esc([fu.empresa, fu.setor].filter(Boolean).join(' · '))} · Período aquisitivo ${esc(per.periodo || '')} · prazo limite ${fmt(per.data_limite)}${per.id ? txtLiberado(per) : ''}</span></div>
       ${tagSt(s.status)}
     </div>
     ${antigo ? `<div class="aviso small"><b>Pedido de alteração.</b> Substitui as férias aprovadas de ${fmt(antigo.data_inicio)} a ${fmt(antigo.data_fim)}, que continuam valendo até esta aprovação.</div>` : ''}
@@ -710,7 +713,7 @@ function sugestoes(s, ini, n) {
     const lst = []; const nd = new Date(y, m + 1, 0).getDate();
     for (let d = 1; d <= nd; d++) {
       const a = y + '-' + p2(m + 1) + '-' + p2(d), b = addD(a, n - 1);
-      if (a < hoje() || b > per.data_limite) continue;
+      if (a < hoje() || b > prazoVale(per)) continue;
       if ([0, 5, 6].includes(pd(a).getDay())) continue;
       if ([0, 1, 2].some(k => feriadoEm(addD(a, k)))) continue;
       if (conflitosDe(s, a, b).length) continue;
@@ -844,7 +847,7 @@ function vProximas() {
       ${agora.length ? agora.map(s => `<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid #EEF0F2"><div class="col" style="gap:2px"><b>${esc(s.funcionario.nome)}</b><span class="small muted">${fmtC(s.data_inicio)} a ${fmt(s.data_fim)}</span></div><b class="small">volta em ${fmtC(addD(s.data_fim, 1))}</b></div>`).join('') : '<p class="muted" style="margin:0">Ninguém de férias hoje.</p>'}</section>
     <section class="card col" style="flex:999 1 520px;min-width:0"><h2>Prazo limite de gozo</h2><p class="small muted" style="margin:0">Quem ainda tem dias para agendar, do prazo mais próximo para o mais distante.</p>
       ${prazos.length ? `<div class="tbl"><table><thead><tr><th>Colaborador</th><th>Período</th><th>Prazo limite</th><th>Saldo</th><th>Situação</th></tr></thead><tbody>
-      ${prazos.map(x => `<tr><td><b>${esc(x.f.nome)}</b></td><td>${esc(x.per.periodo)}</td><td>${fmt(x.per.data_limite)}</td><td>${x.si.disp} dias</td><td><span class="tag ${x.falta < 0 ? 't-no' : x.falta <= 90 ? 't-no' : 't-rv'}">${x.falta < 0 ? 'Vencido há ' + (-x.falta) + ' dias' : 'Faltam ' + x.falta + ' dias'}</span></td></tr>`).join('')}
+      ${prazos.map(x => `<tr><td><b>${esc(x.f.nome)}</b></td><td>${esc(x.per.periodo)}</td><td>${fmt(x.per.data_limite)}${txtLiberado(x.per) ? `<div class="small muted">Liberado até ${fmt(prazoVale(x.per))}</div>` : ''}</td><td>${x.si.disp} dias</td><td><span class="tag ${x.falta < 0 ? 't-no' : x.falta <= 90 ? 't-no' : 't-rv'}">${x.falta < 0 ? 'Vencido há ' + (-x.falta) + ' dias' : 'Faltam ' + x.falta + ' dias'}</span></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="muted" style="margin:0">Todos os saldos estão agendados.</p>'}</section>
   </div>`;
 }
